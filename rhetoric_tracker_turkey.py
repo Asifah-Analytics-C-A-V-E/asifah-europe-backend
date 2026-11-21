@@ -151,7 +151,7 @@ REDIS_KEY_LATEST     = 'rhetoric:turkey:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:turkey:history'
 REFRESH_INTERVAL_SEC = 6 * 3600
 
-TRACKER_VERSION = '1.5.0'
+TRACKER_VERSION = '1.6.0'   # Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Turkey/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -169,6 +169,7 @@ _last_force = {'ts': 0.0}
 FORCE_MIN_INTERVAL = 600      # seconds between public ?force=true fresh scans
 
 SPOKE_KEY_ISRAEL = 'spoke:israel:turkey'
+SPOKE_KEY_LEBANON = 'spoke:turkey:lebanon'   # v1.6.0
 SPOKE_TTL        = 30 * 3600  # platform spoke convention
 
 # ============================================================
@@ -449,6 +450,8 @@ GNEWS_QUERIES = [
     ('Turkey Erdogan', 'en'),
     ('Turkey Israel Syria', 'en'),
     ('Turkey Lebanon', 'en'),
+    ('Turkey Lebanon UNIFIL force', 'en'),   # v1.6.0: the post-UNIFIL offer
+    ('Türkiye Lübnan', 'tr'),                # v1.6.0: Turkish-side coverage of the Lebanon track
     ('Turkey NATO', 'en'),
     ('PKK peace process Turkey', 'en'),
     ('Erdoğan', 'tr'),
@@ -1431,6 +1434,47 @@ def _write_israel_spoke(interpretation):
         return False
 
 
+def _write_lebanon_spoke(interpretation):
+    """spoke:turkey:lebanon -- Lebanon as a node on the TURKEY wheel (v1.6.0).
+
+    Until Nov 21 2026 the Lebanon-vector ladder only fed the Lebanon tracker's
+    'turkey_lebanon_vector' field; the Turkey wheel itself had no Lebanon spoke,
+    so Bilal Erdogan's Nov 12-14 tour could never show as Turkey reaching into
+    a country already on the Iran wheel (proxy) and the Israel wheel.
+    Level = the corroborated ladder rung, capped at 4 (rung 5 is presence, and
+    presence is not hostilities: L5 belongs to kinetic ladders only).
+    A single-outlet higher rung is reported as unconfirmed, never as the level."""
+    if not (UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN):
+        return False
+    lv = interpretation.get('lebanon_vector') or {}
+    stage = int(lv.get('stage') or 0)
+    level = min(stage, 4)
+    payload = {
+        'ts': datetime.now(timezone.utc).isoformat(),
+        'spoke': 'lebanon', 'hub': 'turkey', 'node_class': 'expansion_vector',
+        'relationship': 'expansion_vector', 'level': level,
+        'top_signal': ('Turkey-Lebanon ladder: rung %d (%s)' % (stage, lv.get('stage_name') or 'Dormant')
+                       if stage else 'Turkey-Lebanon ladder dormant: nothing reached its outlet bar'),
+        # rungs: rhetoric & soft power = diplomatic, ports/energy = economic, security footprint = kinetic
+        'pressure_type': {3: 'economic', 4: 'kinetic'}.get(level, 'diplomatic'),
+        'ladder_stage': stage,
+        'ladder_band': lv.get('band', 'dormant'),
+        'unconfirmed_stage': lv.get('unconfirmed_stage', 0),
+        'reading': (lv.get('reading') or '')[:400],
+        'source': 'rhetoric_tracker_turkey', 'version': TRACKER_VERSION,
+    }
+    try:
+        r = requests.post(UPSTASH_REDIS_URL,
+                          headers={'Authorization': f'Bearer {UPSTASH_REDIS_TOKEN}'},
+                          json=['SET', SPOKE_KEY_LEBANON, json.dumps(payload), 'EX', str(SPOKE_TTL)],
+                          timeout=10)
+        print(f'[Turkey Rhetoric] {SPOKE_KEY_LEBANON} L{level} (rung {stage})')
+        return r.status_code == 200
+    except Exception as e:
+        print(f'[Turkey Rhetoric] Lebanon spoke write failed (non-fatal): {str(e)[:80]}')
+        return False
+
+
 # ============================================================
 # MAIN SCAN
 # ============================================================
@@ -1536,6 +1580,7 @@ def run_turkey_rhetoric_scan(force=False):
             'long_text': hub['headline'], 'icon': '\u2638\ufe0f',
             'source_link': '/rhetoric-turkey.html#evLayer'})
     _write_israel_spoke(interpretation)
+    _write_lebanon_spoke(interpretation)      # v1.6.0
     _emit_tempo_counts(articles, by_actor)  # v1.3.0 -- tempo emitter (mode='tape')
     _write_cross_theater_fingerprints(
         interpretation.get('cross_theater_fingerprints') or {}

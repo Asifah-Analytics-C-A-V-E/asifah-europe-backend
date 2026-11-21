@@ -80,12 +80,14 @@ Cross-theater fingerprints written for Lebanon / Israel / Syria trackers
 =======================================================================
 """
 
+import re
 from datetime import datetime, timezone
 
 from europe_evidence import (EVIDENCE_VERSION, build_corpus, corpus_health,
                               find, score_green, score_line)
+from europe_evidence import norm, _counts   # v1.2.0: Lebanon co-occurrence read
 
-INTERPRETER_VERSION = '1.1.0'
+INTERPRETER_VERSION = '1.2.0'   # Nov 21 2026: Lebanon ladder reads co-occurrence (Bilal Erdogan visit was invisible to exact phrases); rung 5 no longer fires on Israel's own buffer zone
 
 CONVERGENCE_DISCLAIMER = (
     'This composite is a CONVERGENCE indicator, NOT a probability of '
@@ -604,8 +606,11 @@ LEBANON_VECTOR_STAGES = [
     {
         'stage': 5, 'name': 'Presence / Buffer Framing',
         'keywords': [
-            'turkish troops lebanon', 'turkey deploys lebanon', 'buffer zone lebanon',
-            'safe zone lebanon', 'turkish forces beirut', 'turkey intervention lebanon',
+            # v1.2.0: 'buffer zone lebanon' / 'safe zone lebanon' removed -- they fired
+            # on Israel's OWN south-Lebanon zone (the v1.1 lesson, missed on this rung).
+            'turkish troops lebanon', 'turkish troops in lebanon', 'turkey deploys lebanon',
+            'turkey deploys troops to lebanon', 'turkish buffer zone in lebanon',
+            'turkish forces beirut', 'turkish forces in lebanon', 'turkey intervention lebanon',
         ],
     },
 ]
@@ -764,10 +769,121 @@ def _score_alignment_indices(corpus, thin=False):
 _STAGE_MIN_OUTLETS = {1: 1, 2: 1, 3: 2, 4: 2, 5: 3}
 
 
+# ------------------------------------------------------------
+# v1.2.0 (Nov 21 2026) -- CO-OCCURRENCE READ OF THE SAME LADDER
+# ------------------------------------------------------------
+# Bilal Erdogan's Nov 12-14 tour (Beirut, then Tripoli's Ottoman sites and
+# Turkmen community; meetings with Aoun, Salam, Berri, Jumblatt; Turkey "ready"
+# to join a post-UNIFIL force) produced headlines like "Bilal Erdogan visits
+# Tripoli" -- which carry NONE of the exact phrases above. Real headlines put
+# the words apart. So an item ALSO counts for a rung when:
+#   (a) it is about Lebanon (anchor anywhere in the item),
+#   (b) a rung cue appears as a whole word/phrase ("port" never matches "support"),
+#   (c) a Turkey word sits within _NEAR characters of that cue -- so "Israeli
+#       strikes on Lebanon; aid convoys... Turkey condemned" does not turn
+#       someone else's aid into Turkish soft power.
+# Rung 5 (presence) stays exact-phrase only: it is the one rung that asserts
+# Turkish forces on the ground, and an offer to join a force is not presence.
+# The outlet rules (_STAGE_MIN_OUTLETS) are unchanged and apply to both reads.
+
+_NEAR = 110
+
+LEBANON_ANCHORS = ['lebanon', 'lebanese', 'beirut', 'lubnan', 'لبنان', 'بيروت', 'לבנון', 'ביירות']
+
+LEBANON_STAGE_CUES = {
+    1: ['sovereignty', 'security starts', 'security begins', 'our security', 'protect lebanon',
+        'stand with lebanon', 'stands with lebanon', 'solidarity with lebanon',
+        'historic responsibility', 'brotherly', 'سيادة', 'امننا يبدا'],
+    2: ['tika', 'diyanet', 'yunus emre', 'turkmen', 'akkar', 'tripoli', 'kouachra', 'kawashra',
+        'scholarships', 'schools', 'mosque', 'mosques', 'ottoman', 'abdul hamid', 'abdulhamid',
+        'humanitarian aid', 'aid', 'bilal erdogan', 'turgev', 'cultural centre', 'cultural center',
+        'طرابلس', 'عكار', 'تركمان', 'الكواشرة', 'بلال اردوغان', 'مساعدات'],
+    3: ['port', 'port of tripoli', 'reconstruction', 'investment', 'investments', 'investors',
+        'energy', 'gas', 'electricity', 'contractors', 'trade', 'economic partnership',
+        '200 billion', 'ميناء', 'اعادة الاعمار', 'الاعمار', 'استثمار', 'الاستثمار'],
+    4: ['lebanese army', 'lebanese armed forces', 'laf', 'military aid', 'military assistance',
+        'defense cooperation', 'defence cooperation', 'military cooperation',
+        'security cooperation', 'military trainers', 'bayraktar', 'security agreement', 'mou',
+        'multinational force', 'international force', 'stabilization force', 'stabilisation force',
+        'after unifil', 'replace unifil', 'post unifil', 'post-unifil', 'unifil', 'peacekeeping',
+        'الجيش اللبناني', 'قوة متعددة', 'اليونيفيل'],
+}
+
+
+def _cue_rx(cue):
+    c = norm(cue)
+    if re.search(r'[a-z]', c):
+        return re.compile(r'(?<![a-z0-9])' + re.escape(c) + r'(?![a-z0-9])')
+    return re.compile(re.escape(c))          # Arabic / Hebrew: plain substring
+
+
+_TURKEY_RX = re.compile('|'.join(
+    (r'(?<![a-z])' + re.escape(norm(t)) + r'(?![a-z])') if re.search(r'[a-z]', norm(t)) else re.escape(norm(t))
+    for t in TURKEY_TERMS if len(norm(t)) >= 3))
+_LEB_ANCHORS_N = [norm(a) for a in LEBANON_ANCHORS]
+_STAGE_RX = {st: [(c, _cue_rx(c)) for c in cues] for st, cues in LEBANON_STAGE_CUES.items()}
+
+
+_SENT_SPLIT = re.compile(r'[.;!?|]\s|\s[-\u2013\u2014]\s|[\u061f\u061b]')
+
+
+def _segments(item):
+    """Title and body as separate sentences. Items join title + summary with a
+    bare space, so without this "...Turkey condemns attack" + "aid convoys..."
+    read as one sentence and someone else's aid became Turkish soft power."""
+    text = item.get('text') or ''
+    title = norm(item.get('title') or '')
+    body = text[len(title):] if title and text.startswith(title) else text
+    out = []
+    for part in ([title] if title and body is not text else []) + [body]:
+        out.extend(x for x in _SENT_SPLIT.split(part) if x and x.strip())
+    return out
+
+
+def _cooccur_hit(item, stage):
+    """The cue that puts this Lebanon item on `stage`, or None. The Lebanon
+    anchor may sit anywhere in the item; the Turkey word and the rung cue must
+    share a sentence and sit within _NEAR characters of each other."""
+    text = item.get('text') or ''
+    if not any(a in text for a in _LEB_ANCHORS_N):
+        return None
+    for seg in _segments(item):
+        tk = [m.start() for m in _TURKEY_RX.finditer(seg)]
+        if not tk:
+            continue
+        for cue, rx in _STAGE_RX.get(stage, []):
+            for m in rx.finditer(seg):
+                if any(abs(m.start() - t) <= _NEAR for t in tk):
+                    return cue
+    return None
+
+
+def _find_lebanon_stage(corpus, st):
+    """find() for one rung: exact phrases OR the co-occurrence read."""
+    res = find(corpus, st['keywords'])
+    if st['stage'] not in LEBANON_STAGE_CUES:
+        return res
+    for it in corpus:
+        if it['outlet'] in res['outlets']:
+            continue
+        cue = _cooccur_hit(it, st['stage'])
+        if not cue:
+            continue
+        res['phrases'].add('~' + cue)          # '~' marks a co-occurrence hit
+        if _counts(it):
+            if len(res['evidence']) < 4:
+                res['evidence'].append({'title': it['title'][:180], 'outlet': it['outlet'],
+                                        'url': it['url'], 'phrase': '~' + cue})
+            res['outlets'].add(it['outlet'])
+        else:
+            res['social'] += 1
+    return res
+
+
 def _score_lebanon_vector(corpus):
     stage_hits = []
     for st in LEBANON_VECTOR_STAGES:
-        f = find(corpus, st['keywords'])
+        f = _find_lebanon_stage(corpus, st)
         n = len(f['outlets'])
         stage_hits.append({'stage': st['stage'], 'name': st['name'],
                            'hits': len(f['phrases']), 'outlets': n,
