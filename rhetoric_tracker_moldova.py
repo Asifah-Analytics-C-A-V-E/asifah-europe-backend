@@ -639,6 +639,7 @@ def _fetch_brave(query='moldova russia transnistria', max_records=20):
                          params={'q': query, 'count': max_records, 'freshness': 'pw'},
                          timeout=10)
         if r.status_code != 200:
+            print(f'[Moldova Brave] HTTP {r.status_code} -- not read')
             return []
         out = []
         for a in (r.json().get('results') or []):
