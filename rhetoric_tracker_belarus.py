@@ -634,6 +634,7 @@ def _fetch_brave(query='belarus politics', max_records=20):
     try:
         r = requests.get(BRAVE_BASE_URL, headers=headers, params=params, timeout=10)
         if r.status_code != 200:
+            print(f'[Belarus Brave] HTTP {r.status_code} -- not read')
             return []
         out = []
         for a in (r.json().get('results') or []):

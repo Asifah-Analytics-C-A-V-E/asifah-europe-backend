@@ -809,6 +809,8 @@ def _fetch_brave(query='turkey erdogan lebanon israel', max_records=20):
             params={'q': query, 'count': max_records},
             timeout=12
         )
+        if r.status_code != 200:
+            print(f'[Turkey Rhetoric] Brave HTTP {r.status_code} -- not read')
         if r.status_code == 200:
             for item in (r.json().get('results') or []):
                 title = (item.get('title') or '').lower()
@@ -922,11 +924,14 @@ def _fetch_all_articles():
         sensing['newsapi']['ok'] += 1
     articles.extend(got)
 
-    sensing['brave']['attempted'] += 1
-    got = _fetch_brave()
-    if got:
-        sensing['brave']['ok'] += 1
-    articles.extend(got)
+    # Brave is a FALLBACK (Dec 18 2026): only when RSS + GDELT + NewsAPI
+    # came back thin -- same < 15 rule as the other Europe trackers.
+    if len(articles) < 15:
+        sensing['brave']['attempted'] += 1
+        got = _fetch_brave()
+        if got:
+            sensing['brave']['ok'] += 1
+        articles.extend(got)
 
     sensing['gnews'] = {'attempted': 0, 'ok': 0}
     if FEEDS_AVAILABLE:
