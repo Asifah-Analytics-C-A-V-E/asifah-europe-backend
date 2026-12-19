@@ -419,7 +419,10 @@ def fetch_ukraine_news():
         print(f"[Ukraine News] GDELT RU error: {str(e)[:80]}")
 
     # ── 6. Reddit ──
-    subreddits = ['ukraineconflict', 'ukraine', 'UkrainianConflict', 'geopolitics']
+    # Dec 19, 2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    subreddits = [] if reddit_off('Ukraine News') else [
+        'ukraineconflict', 'ukraine', 'UkrainianConflict', 'geopolitics']
     for sub in subreddits:
         try:
             response = requests.get(

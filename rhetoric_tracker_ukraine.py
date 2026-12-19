@@ -802,6 +802,10 @@ def _fetch_reddit():
     OAuth app with the canonical 'platform:app_id:version (by /u/<name>)'
     UA -- not a better disguise.
     """
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off, closed_probe
+    if reddit_off('Ukraine Rhetoric'):
+        return [], closed_probe()
     out = []
     subs = ['ukraine', 'CredibleDefense', 'LessCredibleDefence',
             'UkrainianConflict', 'ukrainewarvideoreport',

@@ -637,6 +637,10 @@ def _fetch_reddit():
     drew ordinary 429s and real posts from the same IP in the same cycle.
     Note the shape that works is honest AND descriptive -- Turkey's bare
     'AsifahAnalytics/1.0' was refused too."""
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off, closed_probe
+    if reddit_off('Armenia Rhetoric'):
+        return [], closed_probe()
     out = []
     subs = ['armenia', 'geopolitics', 'europe', 'CredibleDefense']
     ua = REDDIT_USER_AGENT

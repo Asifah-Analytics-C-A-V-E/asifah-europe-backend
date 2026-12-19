@@ -454,6 +454,10 @@ def _fetch_reddit():
     subs", which is exactly what a quiet weekend looks like and exactly what a
     total block looks like.
     """
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off, closed_probe
+    if reddit_off('Poland Rhetoric'):
+        return [], closed_probe()
     out = []
     probe = {'attempted': 0, 'ok': 0, 'blocked': 0, 'status': {}}
     for sub in REDDIT_SUBREDDITS:
