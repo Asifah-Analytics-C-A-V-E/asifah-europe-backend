@@ -151,7 +151,7 @@ REDIS_KEY_LATEST     = 'rhetoric:turkey:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:turkey:history'
 REFRESH_INTERVAL_SEC = 6 * 3600
 
-TRACKER_VERSION = '1.6.0'   # Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
+TRACKER_VERSION = '1.7.0'   # Dec 19 2026: Kurdish-language sources (GDELT Kurmanji + Sorani; Rudaw and Kurdistan24 via Google News; Turkish-language Kurdish-file query) | 1.6.0 Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Turkey/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -442,6 +442,10 @@ GDELT_QUERIES = [
     {'query': 'تركيا اسرائيل', 'language': 'ara'},   # Turkey Israel
     {'query': 'ארדואן טורקיה', 'language': 'heb'},     # Erdogan Turkey
     {'query': 'ארדואן לבנון', 'language': 'heb'},           # Erdogan Lebanon
+    # v1.7.0 (Dec 19 2026): Kurdish-language press, Kurmanji (Latin) and Sorani
+    {'query': 'Tirkiye PKK',                'language': 'kur'},   # Kurmanji: Turkey PKK
+    {'query': 'Ocalan aştî',                'language': 'kur'},   # Kurmanji: Ocalan peace
+    {'query': 'تورکیا پەکەکە',              'language': 'kur'},   # Sorani: Turkey PKK
 ]
 
 # Google News (v1.5.0): publisher-attributed. Each item's source is the
@@ -457,6 +461,10 @@ GNEWS_QUERIES = [
     ('Erdoğan', 'tr'),
     ('Türkiye İsrail Suriye', 'tr'),
     ('terörsüz Türkiye süreç', 'tr'),
+    # v1.7.0 (Dec 19 2026): the Kurdish file from Kurdish outlets and Turkish-language coverage
+    ('DEM Parti Öcalan İmralı süreç', 'tr'),
+    ('site:rudaw.net Turkey PKK', 'en'),
+    ('site:kurdistan24.net Turkey PKK', 'en'),
 ]
 
 # Topic gate: NewsAPI/Brave noise filter -- an article must touch Turkey
@@ -465,6 +473,8 @@ TURKEY_TOPIC_KEYWORDS = [
     'bosphorus', 'incirlik', 'fidan', 'tsk', 'anatolia', 'anatolian',
     'ottoman', 'neo-ottoman', 'caliphate', 'mavi vatan',  # Ottoman-framing concept-seeding
     'türkiye', 'erdoğan',                       # Turkish diacritic
+    'tirkiye', 'tirkîye', 'تورکیا',             # v1.7.0: Kurdish (Kurmanji, Sorani): Turkey
+    'pkk', 'ocalan', 'öcalan', 'dem parti',     # v1.7.0: Kurdish-file stories that name no country
     'טורקיה', 'ארדואן',  # Hebrew: Turkey, Erdogan
     'تركيا', 'اردوغان', 'أردوغان',  # Arabic: Turkey, Erdogan x2
 ]
