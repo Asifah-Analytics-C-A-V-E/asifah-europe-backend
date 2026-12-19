@@ -567,6 +567,15 @@ class CountryRhetoricTracker:
                     seen.add(tk)
                 dedup.append(a)
         fresh, stale = drop_stale(dedup, MAX_ARTICLE_AGE_DAYS)
+        # Dec 19 2026 -- Article Reader: title-only items (GDELT, one-line
+        # feeds) get the opening paragraphs of the article itself, so the
+        # actor and tripwire matching below can see what was actually said.
+        # Google News links are skipped. Capped and cached; see article_reader.py.
+        try:
+            from article_reader import enrich_thin_articles
+            enrich_thin_articles(fresh, label=self.name, max_items=6)
+        except Exception as e:
+            self.log('article reader skipped: %s' % str(e)[:80])
         kept, off = [], 0
         for a in fresh:
             text = self.scrub(article_text(a))
