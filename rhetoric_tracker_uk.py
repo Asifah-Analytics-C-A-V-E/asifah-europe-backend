@@ -33,12 +33,18 @@ ACTORS (12) -> VECTORS (8)
   europe_security ukraine_europe
   indo_pacific    aukus
 
-Dated facts (re-verify ~Dec 19 2026): Burnham PM since 20 Jul 2026, Healey
-Chancellor, Miliband Foreign Secretary; Autumn Budget 28 Oct 2026. Holyrood May
-2026: SNP 58 + Greens 15 of 129 (pro-independence majority). Senedd May 2026:
-Plaid Cymru largest party (~43 of 96), Reform UK second (34), Labour 9; Rhun ap
-Iorwerth First Minister. Gibraltar treaty signed Jul 2026. Chagos treaty (May
-2025) stalled after US opposition. Iranian-made drone hit RAF Akrotiri 2 Mar 2026.
+Dated facts (Dated Dec 19 2026; re-verify ~Feb 2 2027): Burnham PM since 20 Jul
+2026, Healey Chancellor, Miliband Foreign Secretary; Autumn Budget 28 Oct 2026
+(gilts steady, headroom ~GBP15bn). Bank Rate 4% (held 5-4 on 17 Dec 2026, four
+votes to hike); CPI 3.6% (Nov); GDP +0.7% in Q3 2026, flat in Oct -- no
+recession. Labour leads the polls again (YouGov 13-14 Dec: Lab 27, Ref 21,
+Con 21). Holyrood May 2026: SNP 58 + Greens 15 of 129 (pro-independence
+majority); Section 30 request voted 26 May, draft referendum bill 28 Aug,
+Burnham says indyref2 is "off limits". Senedd May 2026: Plaid Cymru 43 of 96,
+Reform UK 34, Labour 9; Rhun ap Iorwerth First Minister. Gibraltar treaty signed
+Jul 2026 (provisionally applied). Chagos treaty (May 2025) unratified, paused
+after US opposition; Mauritius says a two-month roadmap with the UK was agreed
+on 18 Dec 2026. Iranian-made drone hit RAF Akrotiri 2 Mar 2026.
 
 COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 """
@@ -306,9 +312,11 @@ RED_LINES = [
              'watches the early shape (yields up and the pound down together); this line is the event itself.')},
     {'id': 'indyref2', 'label': 'A formal move toward a second Scottish independence referendum',
      'tripwires': ['section_30_request', 'referendum_bill'],
-     'why': ('Holyrood has a pro-independence majority again (SNP + Greens, May 2026). A formal request or a '
-             'referendum bill turns talk into a constitutional fight with Westminster -- and Britain\'s nuclear '
-             'deterrent is based at Faslane, in Scotland.')},
+     'why': ('Holyrood has a pro-independence majority again (SNP + Greens, May 2026). It voted on 26 May 2026 to '
+             'ask for a Section 30 order, and the Scottish Government published a draft referendum bill on 28 Aug; '
+             'Burnham says a referendum is "off limits". The next step -- Westminster granting powers, the bill '
+             'being introduced, or a court or "de facto" route -- turns that into a constitutional fight, and '
+             'Britain\'s nuclear deterrent is based at Faslane, in Scotland.')},
     {'id': 'south_atlantic', 'label': 'A military incident in the South Atlantic', 'tripwires': ['south_atlantic_incident'],
      'why': ('Argentina reopened the Falklands dispute in September 2026 after Washington declined to back '
              'Britain. An incident would show the dispute has moved from words to ships.')},
@@ -349,7 +357,8 @@ MEANINGS = {
         'not_implied': 'Budget rows and cabinet gossip are ordinary Westminster weather, not instability.',
     },
     'opposition': {
-        'plain': ('Reform UK and Labour have swapped the polling lead since the summer; the Conservatives trail both. '
+        'plain': ('Labour has led most polls since Burnham took over, with Reform UK and the Conservatives close '
+                  'behind (YouGov, 13-14 Dec 2026: Labour 27, Reform 21, Conservatives 21). '
                   'The Greens and independents compete for Labour\'s left.'),
         'not_implied': ('Polls and protests are normal democratic noise. This tracker reads both flanks by the same '
                         'rules; only violence or a collapse in order raises the level.'),
@@ -624,7 +633,7 @@ def _wheel_read(redis_get):
 
 
 CONFIG = {
-    'slug': 'uk', 'name': 'United Kingdom', 'flag': '🇬🇧', 'version': VERSION, 'facts_as_of': '2026-11-04',
+    'slug': 'uk', 'name': 'United Kingdom', 'flag': '🇬🇧', 'version': VERSION, 'facts_as_of': '2026-12-19',
     'actors': ACTORS, 'vectors': VECTORS,
     'rss_feeds': {
         'bbc_uk': {'url': 'https://feeds.bbci.co.uk/news/uk/rss.xml', 'name': 'BBC News', 'language': 'en', 'max': 50},
