@@ -661,6 +661,10 @@ def _fetch_reddit():
     for months and the tracker would have reported "0 posts" -- the exact
     shape of a silence mistaken for calm.
     """
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off, closed_probe
+    if reddit_off('Belarus Rhetoric'):
+        return [], closed_probe()
     out = []
     subs = ['belarus', 'europe', 'CredibleDefense', 'LessCredibleDefence',
             'geopolitics', 'ukraine']

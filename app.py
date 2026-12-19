@@ -1589,6 +1589,9 @@ EUROPE_FEED_USER_AGENT = (f"Mozilla/5.0 (compatible; AsifahAnalytics-Europe/{EUR
 # cache_entries=0 six hours after a clean 16-country scan, which read exactly
 # like "Europe never ran" -- for an hour, we believed it.
 REDDIT_HEALTH = {'mechanism': 'search.rss', 'targets': {}, 'last_run': None}
+# Dec 19, 2026 -- Reddit closed its public feeds; /health says so (reddit_status.py).
+from reddit_status import health_block as _reddit_health_block
+REDDIT_HEALTH.update(_reddit_health_block())
 REDDIT_HEALTH_REDIS_KEY = 'europe:reddit:health'
 PROCESS_STARTED_AT = datetime.now(timezone.utc).isoformat()
 
@@ -2676,6 +2679,10 @@ def fetch_reddit_posts(target, keywords, days=7):
     instead of falling through in silence, and a 429 stands down the rest
     of this target's subreddits rather than knocking on each one.
     """
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Europe threat scan'):
+        return []
     print(f"[Europe v1.2] Reddit: Starting fetch for {target}")
 
     subreddits = REDDIT_SUBREDDITS.get(target, [])

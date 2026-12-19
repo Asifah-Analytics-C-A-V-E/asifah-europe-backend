@@ -846,6 +846,10 @@ def _fetch_reddit():
     """Reddit signals. The Lebanon vector surfaces in r/lebanon before
     it makes wire copy (the RUMINT lesson: r/forbiddenbromance surfaced
     the South Lebanon economic zone six months early)."""
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off, closed_probe
+    if reddit_off('Turkey Rhetoric'):
+        return [], closed_probe()
     # r/Turkey is the HOME sub: posts there are about Turkey by
     # definition and rarely say "turkey" in the title -- exempt from the
     # topic gate. Cross-subs (r/lebanon etc.) keep the keyword filter.

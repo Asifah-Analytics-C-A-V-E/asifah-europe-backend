@@ -705,6 +705,10 @@ def _fetch_reddit():
     AsifahAnalytics UA pulled 25 real posts out of r/Kazakhstan from the same
     IP minutes earlier. Reddit is detecting the disguise, not the honesty.
     """
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off, closed_probe
+    if reddit_off('Kazakhstan Rhetoric'):
+        return [], closed_probe()
     out = []
     subs = ['Kazakhstan', 'CentralAsia', 'geopolitics', 'worldnews', 'CredibleDefense']
     ua = REDDIT_USER_AGENT
