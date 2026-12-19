@@ -373,6 +373,12 @@ RSS_FEEDS = [
     'https://news.google.com/rss/search?q=greece+israel+OR+greece+egypt+OR+east+med+OR+greece+cyprus+israel&hl=en&gl=US&ceid=US:en',
     # Google News -- Greek-language (broad Greece-Turkey + domestic)
     'https://news.google.com/rss/search?q=%CE%B5%CE%BB%CE%BB%CE%AC%CE%B4%CE%B1+%CF%84%CE%BF%CF%85%CF%81%CE%BA%CE%AF%CE%B1+%CE%B1%CE%B9%CE%B3%CE%B1%CE%AF%CE%BF&hl=el&gl=GR&ceid=GR:el',
+    # v1.2.0 (Dec 19 2026): Greek-language Google News for every vector, not only Greece-Turkey
+    'https://news.google.com/rss/search?q=%CE%BC%CE%B5%CF%84%CE%B1%CE%BD%CE%B1%CF%83%CF%84%CE%B5%CF%85%CF%84%CE%B9%CE%BA%CF%8C+%CE%9A%CF%81%CE%AE%CF%84%CE%B7+OR+%CE%88%CE%B2%CF%81%CE%BF%CF%82+OR+%CE%93%CE%B1%CF%8D%CE%B4%CE%BF%CF%82&hl=el&gl=GR&ceid=GR:el',   # migration (Greek)
+    'https://news.google.com/rss/search?q=%CE%9C%CE%B7%CF%84%CF%83%CE%BF%CF%84%CE%AC%CE%BA%CE%B7%CF%82+%CE%A4%CE%AD%CE%BC%CF%80%CE%B7+OR+%CF%85%CF%80%CE%BF%CE%BA%CE%BB%CE%BF%CF%80%CE%AD%CF%82+OR+%CE%9F%CE%A0%CE%95%CE%9A%CE%95%CE%A0%CE%95&hl=el&gl=GR&ceid=GR:el',   # domestic (Greek)
+    'https://news.google.com/rss/search?q=%CE%A3%CE%BF%CF%8D%CE%B4%CE%B1+OR+%CE%91%CE%BB%CE%B5%CE%BE%CE%B1%CE%BD%CE%B4%CF%81%CE%BF%CF%8D%CF%80%CE%BF%CE%BB%CE%B7+OR+F-35+OR+%CE%9D%CE%91%CE%A4%CE%9F+%CE%95%CE%BB%CE%BB%CE%AC%CE%B4%CE%B1&hl=el&gl=GR&ceid=GR:el',   # nato (Greek)
+    'https://news.google.com/rss/search?q=%CE%95%CE%BB%CE%BB%CE%AC%CE%B4%CE%B1+%CE%99%CF%83%CF%81%CE%B1%CE%AE%CE%BB+OR+%CE%91%CE%AF%CE%B3%CF%85%CF%80%CF%84%CE%BF%CF%82+OR+%CE%9A%CF%8D%CF%80%CF%81%CE%BF%CF%82+%CE%91%CE%9F%CE%96&hl=el&gl=GR&ceid=GR:el',   # regional (Greek)
+    'https://news.google.com/rss/search?q=%CE%A4%CE%B1%CE%BC%CE%B5%CE%AF%CE%BF+%CE%91%CE%BD%CE%AC%CE%BA%CE%B1%CE%BC%CF%88%CE%B7%CF%82+OR+%CE%9A%CE%BF%CE%BC%CE%B9%CF%83%CE%B9%CF%8C%CE%BD+%CE%95%CE%BB%CE%BB%CE%AC%CE%B4%CE%B1&hl=el&gl=GR&ceid=GR:el',   # eu (Greek)
 ]
 
 GDELT_QUERIES = [
@@ -385,6 +391,10 @@ GDELT_QUERIES = [
     ('greece israel egypt east med cyprus', 'eng'),
     # Turkish -- strengthens the turkey_axis read
     ('yunanistan ege mavi vatan', 'tur'),
+    # v1.2.0 (Dec 19 2026): Greek-language press (GDELT documents sourcelang by name)
+    ('Ελλάδα Τουρκία Αιγαίο', 'greek'),
+    ('μεταναστευτικό Κρήτη', 'greek'),
+    ('Μητσοτάκης Τέμπη', 'greek'),
 ]
 
 
@@ -989,7 +999,7 @@ def run_greece_rhetoric_scan(days=5):
     result = {
         'success':               True,
         'theatre':               'Greece',
-        'version':               '1.1.0',
+        'version':               '1.2.0',   # Dec 19 2026: Greek-language Google News per vector + GDELT Greek
         'timestamp':             now,
         'scanned_at':            now,
         'scan_duration_seconds': elapsed,

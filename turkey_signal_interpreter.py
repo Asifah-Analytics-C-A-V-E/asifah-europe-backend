@@ -87,7 +87,7 @@ from europe_evidence import (EVIDENCE_VERSION, build_corpus, corpus_health,
                               find, score_green, score_line)
 from europe_evidence import norm, _counts   # v1.2.0: Lebanon co-occurrence read
 
-INTERPRETER_VERSION = '1.2.0'   # Nov 21 2026: Lebanon ladder reads co-occurrence (Bilal Erdogan visit was invisible to exact phrases); rung 5 no longer fires on Israel's own buffer zone
+INTERPRETER_VERSION = '1.3.0'   # Dec 19 2026: Turkish-diacritic and Kurdish terms in the Turkey gate; Turkish/Kurdish phrases on the Kurdish file | 1.2.0 Nov 21 2026: Lebanon ladder reads co-occurrence (Bilal Erdogan visit was invisible to exact phrases); rung 5 no longer fires on Israel's own buffer zone
 
 CONVERGENCE_DISCLAIMER = (
     'This composite is a CONVERGENCE indicator, NOT a probability of '
@@ -402,6 +402,7 @@ RED_LINES = [
             'peace process strain', 'kurdish process stalled',
             'dem party closure case', 'kurdish mayors detained',
             'pkk dissolution stalled', 'ocalan process doubt',
+            'kayyum atandı',                         # v1.3.0 (Turkish): trustee appointed to a DEM municipality
         ],
     },
     {
@@ -502,6 +503,8 @@ GREEN_LINES = [
         'triggers_signaled': [
             'kurdish peace talks', 'ocalan statement peace', 'pkk congress',
             'kurdish opening', 'dem party talks',
+            'terörsüz türkiye', 'silah bırakma',     # v1.3.0 (Turkish): "terror-free Turkey" process, laying down arms
+            'pêvajoya aştiyê',                       # v1.3.0 (Kurmanji): the peace process
         ],
     },
     {
@@ -675,6 +678,8 @@ TURKEY_TERMS = [
     'bayraktar', 'baykar', 'diyanet', 'akp', 'mhp', 'chp', 'dem party',
     'imamoglu', 'ozel', 'bahceli', 'ocalan', 'pkk', 'montreux',
     'turkiye', 'turkler', 'tbmm',
+    'türkiye', 'erdoğan', 'öcalan', 'dem parti',            # v1.3.0: Turkish spelling
+    'tirkiye', 'tirkîye', 'تورکیا',                          # v1.3.0: Kurdish (Kurmanji, Sorani)
     'טורקיה', 'ארדואן', 'تركيا', 'اردوغان', 'أردوغان', 'التركي', 'التركية',
 ]
 TURKISH_OUTLET_HINTS = [
@@ -682,6 +687,7 @@ TURKISH_OUTLET_HINTS = [
     'duvar', 'bianet', 'turkiye today', 'turkiyetoday', 'turkish minute',
     'turkishminute', 'sozcu', 'cumhuriyet', 'milliyet', 'sabah', 'yeni safak',
     'yenisafak', 'medyascope', 't24', 'bloomberg ht', 'ntv', 'haberturk',
+    'rudaw', 'kurdistan24', 'kurdistan 24', 'anf news', 'mezopotamya',   # v1.3.0: Kurdish outlets
 ]
 
 
