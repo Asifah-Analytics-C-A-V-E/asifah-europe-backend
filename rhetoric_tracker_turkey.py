@@ -181,11 +181,14 @@ SPOKE_TTL        = 30 * 3600  # platform spoke convention
 RSS_FEEDS = [
     # -- Turkish state-adjacent press: ACTOR SOURCES, not just coverage --
     {'name': 'Daily Sabah',            'url': 'https://www.dailysabah.com/rss/homepage',                 'weight': 0.90},
-    {'name': 'Hurriyet Daily News',    'url': 'https://www.hurriyetdailynews.com/rss',                   'weight': 0.85},
-    {'name': 'TRT World',              'url': 'https://www.trtworld.com/rss',                            'weight': 0.85},
+    {'name': 'Hurriyet Daily News',    'url': 'https://www.hurriyetdailynews.com/rss/news',              'weight': 0.85},  # Dec 21 2026: /rss is an empty template
+    # Dec 21 2026: TRT World's relaunched site has no RSS; Google News lane (its Telegram lane still works)
+    {'name': 'TRT World',              'url': 'https://news.google.com/rss/search?q=site:trtworld.com&hl=en&gl=US&ceid=US:en', 'weight': 0.85},
     {'name': 'Anadolu Agency',         'url': 'https://www.aa.com.tr/en/rss/default?cat=guncel',         'weight': 0.90},
     # -- Turkish opposition / independent --
-    {'name': 'Duvar English',          'url': 'https://www.duvarenglish.com/rss',                        'weight': 0.80},
+    # Dec 21 2026: Duvar English closed in March 2025. Two independent English outlets instead.
+    {'name': 'Turkish Minute',         'url': 'https://www.turkishminute.com/feed/',                     'weight': 0.80},
+    {'name': 'bianet English',         'url': 'https://bianet.org/english.rss',                          'weight': 0.80},
     # -- Inbound (Israeli) + analyst layer --
     {'name': 'Jerusalem Post ME',      'url': 'https://www.jpost.com/rss/rssfeedsmiddleeastnews.aspx',   'weight': 0.85},
     {'name': 'Times of Israel',        'url': 'https://news.google.com/rss/search?q=site:timesofisrael.com&hl=en&gl=US&ceid=US:en',                     'weight': 0.85},

@@ -371,7 +371,8 @@ RSS_FEEDS = [
     {'url': 'https://www.intellinews.com/feed',          'name': 'bne IntelliNews',   'weight': 0.85, 'topic_filter': True},
     {'url': 'https://balkaninsight.com/feed/',           'name': 'Balkan Insight',    'weight': 0.85, 'topic_filter': True},
     {'url': 'https://emerging-europe.com/feed/',         'name': 'Emerging Europe',   'weight': 0.80, 'topic_filter': True},
-    {'url': 'https://www.rferl.org/api/zrqiteuuir',      'name': 'RFE/RL Moldova',    'weight': 0.85},
+    # Dec 21 2026: RFE/RL's Moldova service now publishes as Europa Libera (Romanian); old feed returned 0 items
+    {'url': 'https://news.google.com/rss/search?q=site:europalibera.md&hl=ro&gl=MD&ceid=MD:ro', 'name': 'RFE/RL Moldova', 'weight': 0.85},
     {'url': 'https://newsmaker.md/feed/',                'name': 'NewsMaker',         'weight': 0.80},
     {'url': 'https://www.zdg.md/feed/',                  'name': 'Ziarul de Garda',   'weight': 0.80},
 ]

@@ -1356,12 +1356,8 @@ RSS_SOURCES = {
         'weight': 1.0,
         'note': 'Primary English Ukraine war reporting -- ground truth for front signals',
     },
-    'uawire': {
-        'url': 'https://uawire.org/feed',
-        'name': 'UAWire',
-        'weight': 0.95,
-        'note': 'Ukraine/Russia focused news wire',
-    },
+    # Dec 21 2026: UAWire removed -- the server gets HTTP 403 and the site shows no
+    # new articles since 2024. Kyiv Independent and Ukrainska Pravda cover the beat.
     'ukraine_pravda_en': {
         'url': 'https://www.pravda.com.ua/eng/rss/',
         'name': 'Ukrainska Pravda (EN)',
@@ -1468,7 +1464,7 @@ RSS_SOURCES = {
         'weight': 0.85,
     },
     'rferl': {
-        'url': 'https://www.rferl.org/api/z-mq-eqvou',
+        'url': 'https://news.google.com/rss/search?q=site:rferl.org+russia&hl=en&gl=US&ceid=US:en',  # Dec 21 2026: old feed id dead, server gets 429/503
         'name': 'Radio Free Europe / Radio Liberty',
         'weight': 0.9,
         'note': 'Key for Russian domestic signals, Kremlin internal',
@@ -1487,7 +1483,7 @@ RSS_SOURCES = {
         'note': 'Estonian state broadcaster -- Baltic threat reception',
     },
     'lrt_en': {
-        'url': 'https://www.lrt.lt/en/rss',
+        'url': 'https://news.google.com/rss/search?q=site:lrt.lt/en&hl=en&gl=US&ceid=US:en',  # Dec 21 2026: /en/rss is 404
         'name': 'LRT Lithuania (EN)',
         'weight': 0.85,
     },
@@ -1499,27 +1495,29 @@ RSS_SOURCES = {
     },
     # ── v2.0 — Belarus opposition/exile coverage (May 6, 2026) ──
     # Belarus is in actor list; deserves dedicated coverage from independent sources.
-    'belsat_en': {
-        'url': 'https://belsat.eu/en/feed/',
-        'name': 'Belsat (EN)',
+    # Dec 21 2026: Belsat's English section went quiet (newest item 2024) and the
+    # server can't connect. Euroradio English covers the same Belarus beat.
+    'euroradio_en': {
+        'url': 'https://euroradio.fm/en/all-news/feed',
+        'name': 'Euroradio (EN)',
         'weight': 0.85,
-        'note': 'Polish-funded Belarusian-language outlet — Belarus opposition + Lukashenko signals',
+        'note': 'Independent Belarusian broadcaster in exile — Belarus opposition + Lukashenko signals',
     },
     'reform_by': {
-        'url': 'https://reform.by/feed',
-        'name': 'Reform.by',
+        'url': 'https://reform.news/en/feed/',  # Dec 21 2026: moved from reform.by
+        'name': 'Reform.news',
         'weight': 0.8,
         'note': 'Belarusian independent news in exile — domestic Belarus signals',
     },
     # ── Nordic / Arctic ──
     'high_north_news': {
-        'url': 'https://www.highnorthnews.com/en/rss.xml',
+        'url': 'https://en.highnorthnews.com/?lab_viewport=rss',  # Dec 21 2026: site moved
         'name': 'High North News',
         'weight': 0.9,
         'note': 'Arctic-focused -- Svalbard, Northern Fleet, GIUK',
     },
     'barents_observer': {
-        'url': 'https://thebarentsobserver.com/en/rss.xml',
+        'url': 'https://www.thebarentsobserver.com/?lab_viewport=rss',  # Dec 21 2026: site moved
         'name': 'Barents Observer',
         'weight': 0.9,
         'note': 'Norwegian Arctic reporting -- Svalbard, Russia Arctic military',
