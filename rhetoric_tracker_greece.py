@@ -363,7 +363,11 @@ RSS_FEEDS = [
     # Direct regional / Greek-English
     'https://www.ekathimerini.com/feed/',
     'https://greekreporter.com/feed/',
-    'https://www.naftemporiki.gr/feed/',
+    'https://www.naftemporiki.gr/rssFeed',   # Dec 21 2026: verified feed URL
+    # Dec 21 2026: direct Greek-language and English feeds, so Greece does not lean on Google News alone
+    'https://feeds.feedburner.com/kathimerini/DJpy',   # Kathimerini (Greek)
+    'https://www.ertnews.gr/feed/',                     # ERT public broadcaster (Greek)
+    'https://en.protothema.gr/feed/',                   # Proto Thema English
     # Google News -- per vector (EN)
     'https://news.google.com/rss/search?q=greece+turkey+aegean+OR+casus+belli+OR+eez+OR+blue+homeland&hl=en&gl=US&ceid=US:en',
     'https://news.google.com/rss/search?q=greece+migration+OR+crete+migrants+OR+evros+OR+greece+asylum&hl=en&gl=US&ceid=US:en',

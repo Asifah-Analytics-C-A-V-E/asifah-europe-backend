@@ -176,7 +176,8 @@ RSS_FEEDS = [
     # outright. Viasna is the human-rights record for Belarus; worth replacing.
     {'name': 'Viasna Human Rights',       'url': 'https://news.google.com/rss/search?q=site:spring96.org&hl=en&gl=US&ceid=US:en',                            'weight': 0.95, 'language': 'eng', 'status': 'broken', 'checked': '2026-10-04', 'reason': 'HTTP 403 (residential + datacenter)'},
     # International coverage (English)
-    {'name': 'Reuters Europe',            'url': 'https://www.reutersagency.com/feed/?best-regions=europe&post_type=best',  'weight': 0.90, 'language': 'eng'},
+    # Dec 21 2026: Reuters agency feed (404) replaced with Charter 97 English (opposition)
+    {'name': 'Charter 97 (EN)',           'url': 'https://charter97.org/en/rss/all/',                   'weight': 0.80, 'language': 'eng'},
     {'name': 'Politico Europe',           'url': 'https://www.politico.eu/feed/',                          'weight': 0.85, 'language': 'eng'},
     {'name': 'Euractiv',                  'url': 'https://www.euractiv.com/feed/',                         'weight': 0.80, 'language': 'eng'},
     # State / regime English (counter-narrative)

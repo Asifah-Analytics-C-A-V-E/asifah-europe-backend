@@ -367,8 +367,9 @@ RSS_FEEDS = [
     {'url': 'https://oc-media.org/feed/',            'name': 'OC Media',        'weight': 0.90},
     {'url': 'https://eurasianet.org/rss',            'name': 'Eurasianet',      'weight': 0.90},
     {'url': 'https://evnreport.com/feed/',           'name': 'EVN Report',      'weight': 0.85},
-    {'url': 'https://www.civilnet.am/en/feed/',      'name': 'CivilNet EN',     'weight': 0.85},
-    {'url': 'https://armenpress.am/en/rss',          'name': 'Armenpress EN',   'weight': 0.80},
+    # Dec 21 2026: CivilNet (403, bot wall) and Armenpress (no feed on new site) replaced
+    {'url': 'https://hetq.am/en/rss',                'name': 'Hetq EN',         'weight': 0.85},
+    {'url': 'https://news.am/eng/rss/',              'name': 'News.am EN',      'weight': 0.80},
 ]
 
 

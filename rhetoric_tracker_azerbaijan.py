@@ -323,8 +323,9 @@ ACTORS = {
 # ============================================
 RSS_FEEDS = [
     # Independent / regional (publisher = feed host; topic-filtered below)
-    'https://eurasianet.org/rss.xml',
+    'https://eurasianet.org/rss',       # Dec 21 2026: /rss.xml refuses the server (403); /rss is the live feed
     'https://oc-media.org/feed/',
+    'https://jam-news.net/feed/',       # Dec 21 2026: added, independent South Caucasus coverage
     # Google News - per wheel (publisher read per item)
     gnews_url('azerbaijan turkey OR "baku ankara" OR "turkic states"'),
     gnews_url('azerbaijan russia OR "baku moscow" OR "azal crash"'),
