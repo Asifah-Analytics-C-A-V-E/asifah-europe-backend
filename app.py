@@ -5027,6 +5027,18 @@ try:
 except Exception as _e:
     print(f"[Europe] ⚠️ Flight Watch unavailable: {_e}")
 
+# ── GDELT bulk files (Dec 21 2026) ──────────────────────────────────────
+# GDELT's search refuses Render's and Cloudflare's shared addresses. This
+# backend (one instance) downloads GDELT's 15-minute GKG files and answers
+# /api/gdelt-bulk/search for all five backends' gateways. ONLY this backend
+# collects; the other four ask it over HTTP. See gdelt_bulk.py.
+try:
+    from gdelt_bulk import start_collector, register_bulk_endpoints
+    register_bulk_endpoints(app)
+    start_collector()
+except Exception as _e:
+    print(f"[Europe] ⚠️ GDELT bulk collector unavailable: {_e}")
+
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port, debug=False)
