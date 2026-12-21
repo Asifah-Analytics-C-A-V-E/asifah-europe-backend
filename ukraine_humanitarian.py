@@ -42,8 +42,9 @@ from datetime import datetime, timezone, timedelta
 DTM_API_KEY = os.environ.get('DTM_API_KEY')
 DTM_BASE_URL = 'https://dtmapi.iom.int/v3'
 
-# ReliefWeb API (open, no key needed)
-RELIEFWEB_API_URL = 'https://api.reliefweb.int/v1'
+# Dec 2026: ReliefWeb v1 is off. Calls go through reliefweb_v2 (API v2,
+# appname from the RELIEFWEB_APPNAME env var, quiet skip while it's unset).
+import reliefweb_v2
 
 # Redis (same env vars as Europe backend app.py)
 UPSTASH_URL = os.environ.get('UPSTASH_REDIS_URL')
@@ -235,10 +236,13 @@ def fetch_reliefweb_updates():
         'error': None
     }
 
+    if not reliefweb_v2.enabled():
+        result['error'] = reliefweb_v2.note()
+        return result
+
     try:
         print("[Ukraine ReliefWeb] Fetching reports...")
         params = {
-            'appname': 'asifah-analytics',
             'query[value]': 'Ukraine displacement IDP humanitarian energy attacks',
             'query[operator]': 'AND',
             'sort[]': 'date:desc',
@@ -246,11 +250,10 @@ def fetch_reliefweb_updates():
             'fields[include][]': ['title', 'date.created', 'url_alias', 'source.name'],
         }
 
-        response = requests.get(
-            f'{RELIEFWEB_API_URL}/reports',
-            params=params,
-            timeout=15
-        )
+        response = reliefweb_v2.post(params=params, timeout=15, tag='Ukraine')
+        if response is None:
+            result['error'] = reliefweb_v2.note()
+            return result
 
         if response.status_code == 200:
             data = response.json()
@@ -260,7 +263,7 @@ def fetch_reliefweb_updates():
                 result['reports'].append({
                     'title': fields.get('title', ''),
                     'date': fields.get('date', {}).get('created', ''),
-                    'url': f"https://reliefweb.int{fields.get('url_alias', '')}",
+                    'url': reliefweb_v2.report_url(fields),
                     'source': fields.get('source', [{}])[0].get('name', 'OCHA') if fields.get('source') else 'OCHA',
                 })
             print(f"[Ukraine ReliefWeb] Found {len(result['reports'])} reports")
