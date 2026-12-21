@@ -244,7 +244,11 @@ def fetch_reliefweb_updates():
         print("[Ukraine ReliefWeb] Fetching reports...")
         params = {
             'query[value]': 'Ukraine displacement IDP humanitarian energy attacks',
-            'query[operator]': 'AND',
+            # Dec 2026: v2 found 0 reports when every word had to match. Pin the
+            # country with a filter and let any of the words match instead.
+            'filter[field]': 'primary_country.iso3',
+            'filter[value]': 'UKR',
+            'query[operator]': 'OR',
             'sort[]': 'date:desc',
             'limit': 8,
             'fields[include][]': ['title', 'date.created', 'url_alias', 'source.name'],
