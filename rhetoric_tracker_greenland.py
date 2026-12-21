@@ -339,7 +339,7 @@ ACTORS = {
 RSS_FEEDS = [
     # Arctic-focused outlets (publisher = the feed's host)
     'https://news.google.com/rss/search?q=site:arctictoday.com&hl=en&gl=US&ceid=US:en',
-    'https://www.highnorthnews.com/en/rss.xml',
+    'https://en.highnorthnews.com/?lab_viewport=rss',   # Dec 21 2026: site moved
     'https://sermitsiaq.ag/rss',
     'https://knr.gl/da/rss',
     'https://www.thelocal.dk/feed/',

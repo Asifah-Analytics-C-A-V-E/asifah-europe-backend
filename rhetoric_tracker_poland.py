@@ -180,13 +180,17 @@ except ImportError:
 
 RSS_FEEDS = [
     ('https://notesfrompoland.com/feed/',                     'Notes from Poland',  0.95),
-    ('https://www.polskieradio.pl/399/7975/Rss',              'Polskie Radio',      0.90),
-    ('https://tvpworld.com/rss',                              'TVP World',          0.85),
+    # Dec 21 2026: old /399/7975/Rss path dead; Polskie Radio's English 'News from Poland' feed
+    ('https://polskieradio.pl/Podcast/101bcbbb-d367-428e-b3e5-29843580150e', 'Polskie Radio',      0.90),
+    # Dec 21 2026: TVP World has no RSS since its relaunch; Google News lane instead
+    ('https://news.google.com/rss/search?q=site:tvpworld.com&hl=en&gl=US&ceid=US:en', 'TVP World',          0.85),
     ('https://www.defence24.com/rss',                         'Defence24',          1.00),
-    ('https://euractiv.com/sections/politics/feed/',          'Euractiv',           0.85),
+    # Dec 21 2026: the politics section feed is gone; the main feed works from the server
+    ('https://www.euractiv.com/feed/',                        'Euractiv',           0.85),
     ('https://www.osw.waw.pl/en/rss.xml',                     'OSW (Centre for Eastern Studies)', 1.00),
     ('https://news.google.com/rss/search?q=site:kyivindependent.com&hl=en&gl=US&ceid=US:en',                     'Kyiv Independent',   0.80),
-    ('https://www.rferl.org/api/zrqiteuuir',                  'RFE/RL',             0.90),
+    # Dec 21 2026: RFE/RL answers the server with 429/503 and the old feed id; Google News lane
+    ('https://news.google.com/rss/search?q=site:rferl.org+poland&hl=en&gl=US&ceid=US:en', 'RFE/RL',             0.90),
     ('https://feeds.bbci.co.uk/news/world/europe/rss.xml',    'BBC Europe',         0.80),
 ]
 
