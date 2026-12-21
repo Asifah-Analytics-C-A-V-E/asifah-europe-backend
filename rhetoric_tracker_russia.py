@@ -2283,8 +2283,14 @@ def _compute_theatre_score(actor_results, vectors, regime_signals=None):
     score += arc_level * 1.5 * (100/5)
     score += hyb_level * 1.0 * (100/5)
 
-    # Normalize by total weight (3.0+2.5+1.0+4.0+2.5+2.5+1.5+1.0 = 18.0)
-    score = (score / (18.0 * (100/5))) * 100
+    # Normalize by total weight (3.0+2.5+1.0+4.0+2.5+2.5+1.5+1.0 = 18.0).
+    # Each term above is level * weight * 20, so dividing by the weight sum
+    # gives (weighted-average level) * 20: a weighted average of L5 reads 100.
+    # Dec 21 2026 fix: the old form, score / (18 * 20) * 100, was 5x too
+    # large -- a weighted average of L1 already read 100 before the clamp.
+    # This score sets no level (theatre_level is the max of actor/vector
+    # levels); it only feeds the JSON score fields, history and BLUF avg.
+    score = score / 18.0
 
     # Convergence bonus: 3+ vectors at L3+
     high_vectors = sum(1 for lvl in [nuc_level, gnd_level, nat_level, arc_level, hyb_level]

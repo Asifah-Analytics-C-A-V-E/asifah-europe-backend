@@ -619,7 +619,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
 
     if delta_dir == 'rising' and score_change >= 8:
         situation_parts.append(
-            f'Trajectory accelerating -- score up +{round(score_change)} from recent average.'
+            'Trajectory accelerating -- rhetoric rising sharply against its recent average.'
         )
 
     if not situation_parts:
@@ -1105,7 +1105,7 @@ def build_top_signals(scan_data):
             'icon':       '🔴',
             'color':      '#dc2626' if theatre_level >= 5 else '#ef4444',
             'short_text': f'{GREENLAND_FLAG} GREENLAND L{theatre_level} — Sovereignty crisis',
-            'long_text':  f'GREENLAND at L{theatre_level} sovereignty crisis (score {theatre_score}/100). '
+            'long_text':  f'GREENLAND at L{theatre_level} sovereignty crisis. '
                           f'Inbound US pressure L{us_level}, Russia opportunism L{russia_level}.',
         })
     elif theatre_level >= 3:
@@ -1117,7 +1117,7 @@ def build_top_signals(scan_data):
             'icon':       '🟠',
             'color':      '#f97316',
             'short_text': f'{GREENLAND_FLAG} GREENLAND L{theatre_level} — Sovereignty pressure',
-            'long_text':  f'GREENLAND at L{theatre_level} sovereignty pressure (score {theatre_score}/100). '
+            'long_text':  f'GREENLAND at L{theatre_level} sovereignty pressure. '
                           f'US rhetoric L{us_level} vs. Greenland posture L{greenland_level}.',
         })
 

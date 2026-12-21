@@ -1107,7 +1107,7 @@ _VECTOR_WORDS = {
 
 
 def _top_indicator(score, label, vector_levels, ruble, brent, n_articles):
-    """One plain-language line: the score's meaning and its weakest vector."""
+    """One plain-language line: the weakest vector, no score or band (Dec 21 2026)."""
     worst = max(vector_levels.items(), key=lambda kv: (kv[1], kv[0] != 'military_posture'))
     others = {k: v for k, v in vector_levels.items() if k != 'military_posture'}
     worst_civil = max(others.items(), key=lambda kv: kv[1]) if others else worst
@@ -1118,10 +1118,10 @@ def _top_indicator(score, label, vector_levels, ruble, brent, n_articles):
         money.append(f'Brent ${brent:.0f}')
     money_txt = (' (' + ', '.join(money) + ')') if money else ''
     if worst_civil[1] >= 3:
-        line = (f"Russia reads {label} ({score}/100): the war is priced in; the strain showing this cycle is "
+        line = (f"Russia: the war is priced in; the strain showing this cycle is "
                 f"{_VECTOR_WORDS[worst_civil[0]]} at L{worst_civil[1]}{money_txt}.")
     else:
-        line = (f"Russia reads {label} ({score}/100): the war is priced in and no home-front vector is above "
+        line = (f"Russia: the war is priced in and no home-front vector is above "
                 f"L2{money_txt} -- the system is absorbing the cost, not cracking.")
     if n_articles < 15:
         line = 'Thin read -- ' + line

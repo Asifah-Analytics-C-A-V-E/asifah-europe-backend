@@ -1216,7 +1216,7 @@ def _build_so_what(red_lines, green_lines, diplomatic, commodity_signal, us, nat
     if approaching:
         parts.append('Approaching threshold: ' + ', '.join(r['title'] for r in approaching[:3]) + '.')
     if diplomatic['score'] > 0:
-        parts.append(f"Diplomatic track: {diplomatic['scenario'].lower()} (score {diplomatic['score']}).")
+        parts.append(f"Diplomatic track: {diplomatic['scenario'].lower()} ({diplomatic['score']} signals).")
     if us['posture'] != 'quiet' or us['aid_pipeline'] not in ('not_reported',):
         parts.append('US: ' + us['read'])
     if nato['status'] != 'quiet':
