@@ -148,9 +148,8 @@ RSS_FEEDS = [
     {'name': 'Meduza (English)',         'url': 'https://meduza.io/rss/en/all',                 'weight': 0.90, 'topic_filter': True},
     {'name': 'Bellingcat',               'url': 'https://www.bellingcat.com/feed/',             'weight': 0.95, 'topic_filter': True},
     # International
-    # VERIFY-IN-LOGS: this Reuters agency URL has returned nothing for months --
-    # Reuters stories now arrive through the Google News feeds below.
-    {'name': 'Reuters World',            'url': 'https://www.reutersagency.com/feed/?taxonomy=best-sectors&post_type=best',  'weight': 0.90, 'topic_filter': True},
+    # Dec 21 2026: the Reuters agency feed (404) is replaced with The Kyiv Independent
+    {'name': 'Kyiv Independent',         'url': 'https://kyivindependent.com/news-archive/rss/', 'weight': 0.90, 'topic_filter': True},
     {'name': 'Politico Europe',          'url': 'https://www.politico.eu/feed/',                'weight': 0.85, 'topic_filter': True},
 ]
 

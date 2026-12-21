@@ -704,7 +704,7 @@ SOURCE_WEIGHTS = {
             'France 24', 'RFI', 'Deutsche Welle',
             'Euronews', 'EUobserver', 'Politico Europe',
             'The Barents Observer', 'High North News',
-            'Daily Sabah', 'Hurriyet Daily News', 'TRT World',
+            'Daily Sabah', 'Defence Turkey', 'Hurriyet Daily News', 'TRT World',
             'Cyprus Mail', 'In-Cyprus', 'Kathimerini',
             'Ekathimerini', 'ANA-MPA', 'Greek City Times', 'Naftemporiki', 'To Vima',
             'Ukrinform', 'Defence24', 'Notes from Poland',
@@ -3073,20 +3073,21 @@ def fetch_google_news_rss(query, source_label='Google News', max_articles=15):
 def fetch_daily_sabah_rss():
     """Fetch articles from Daily Sabah (Turkish English-language newspaper)."""
     articles = []
-    feed_url = 'https://www.dailysabah.com/rssFeed/defense'
+    # Dec 21 2026: Daily Sabah refuses the server (403); Defence Turkey covers the same beat
+    feed_url = 'https://www.defenceturkey.com/rss.xml'
 
     try:
-        print("[Europe v1.3] Daily Sabah: Fetching RSS...")
+        print("[Europe v1.3] Defence Turkey: Fetching RSS...")
         headers = {'User-Agent': EUROPE_FEED_USER_AGENT}
         _t0 = time.time()
         response = requests.get(feed_url, headers=headers, timeout=15)
 
         if response.status_code != 200:
-            print(f"[Europe v1.3] Daily Sabah: HTTP {response.status_code}")
-            _rss_record(feed_url, 'Daily Sabah', http_status=response.status_code, t0=_t0)
+            print(f"[Europe v1.3] Defence Turkey: HTTP {response.status_code}")
+            _rss_record(feed_url, 'Defence Turkey', http_status=response.status_code, t0=_t0)
             return []
 
-        root = _lenient_root(response.content)
+        root = _lenient_root(response.content.lstrip(b'\xef\xbb\xbf'))
         items = root.findall('.//item')
 
         for item in items[:15]:
@@ -3104,18 +3105,18 @@ def fetch_daily_sabah_rss():
                     'description': description,
                     'url': link_elem.text or '',
                     'publishedAt': pub_date,
-                    'source': {'name': 'Daily Sabah'},
+                    'source': {'name': 'Defence Turkey'},
                     'content': description,
                     'language': 'en'
                 })
 
-        print(f"[Europe v1.3] Daily Sabah: ✓ {len(articles)} articles")
+        print(f"[Europe v1.3] Defence Turkey: ✓ {len(articles)} articles")
 
-        _rss_record(feed_url, 'Daily Sabah', items=len(articles), http_status=200, t0=_t0)
+        _rss_record(feed_url, 'Defence Turkey', items=len(articles), http_status=200, t0=_t0)
 
     except Exception as e:
-        print(f"[Europe v1.3] Daily Sabah error: {str(e)[:100]}")
-        _rss_record(feed_url, 'Daily Sabah', error=e, t0=_t0)
+        print(f"[Europe v1.3] Defence Turkey error: {str(e)[:100]}")
+        _rss_record(feed_url, 'Defence Turkey', error=e, t0=_t0)
 
     return articles
 

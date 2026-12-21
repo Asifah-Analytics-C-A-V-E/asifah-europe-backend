@@ -553,10 +553,11 @@ RSS_SOURCES = {
         'language': 'hu',
     },
     # EU / international Hungary coverage
-    'reuters_hungary': {
-        'url': 'https://www.reuters.com/arc/outboundfeeds/v3/category/world/europe/?outputType=xml',
-        'name': 'Reuters Europe',
-        'weight': 1.0,
+    # Dec 21 2026: Reuters dropped (owner's rule); Euronews is the free Europe-wide desk
+    'euronews': {
+        'url': 'https://www.euronews.com/rss',
+        'name': 'Euronews',
+        'weight': 0.9,
         'language': 'en',
     },
     'politico_eu': {
@@ -577,11 +578,18 @@ RSS_SOURCES = {
         'weight': 0.9,
         'language': 'en',
     },
-    'ap_world': {
-        'url': 'https://feeds.apnews.com/rss/topic/europe',
-        'name': 'AP Europe',
-        'weight': 1.0,
+    # Dec 21 2026: AP retired its RSS feeds; two Hungary sources instead
+    'daily_news_hungary': {
+        'url': 'https://dailynewshungary.com/feed/',
+        'name': 'Daily News Hungary',
+        'weight': 0.85,
         'language': 'en',
+    },
+    'telex_world': {
+        'url': 'https://telex.hu/rss/mstag/kulfold',
+        'name': 'Telex (foreign desk)',
+        'weight': 0.9,
+        'language': 'hu',
     },
 }
 

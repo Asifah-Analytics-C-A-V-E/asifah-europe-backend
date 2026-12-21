@@ -340,8 +340,8 @@ RSS_FEEDS = [
     # Arctic-focused outlets (publisher = the feed's host)
     'https://news.google.com/rss/search?q=site:arctictoday.com&hl=en&gl=US&ceid=US:en',
     'https://en.highnorthnews.com/?lab_viewport=rss',   # Dec 21 2026: site moved
-    'https://sermitsiaq.ag/rss',
-    'https://knr.gl/da/rss',
+    'https://www.sermitsiaq.ag/?lab_viewport=rss',   # Dec 21 2026: old /rss is 404
+    # Dec 21 2026: KNR removed -- its only feed stopped in June 2020
     'https://www.thelocal.dk/feed/',
     # Google News (publisher read per item)
     gnews_url('greenland sovereignty OR "denmark greenland" OR "trump greenland"'),

@@ -453,7 +453,9 @@ RSS_FEEDS = [
     {'url': 'https://eurasianet.org/rss',                'name': 'Eurasianet',     'weight': 0.90},
     {'url': 'https://astanatimes.com/feed/',             'name': 'Astana Times',   'weight': 0.85},
     {'url': 'https://www.intellinews.com/feed',          'name': 'bne IntelliNews','weight': 0.85},
-    {'url': 'https://cabar.asia/en/feed',                'name': 'CABAR.asia',     'weight': 0.80},
+    # Dec 21 2026: CABAR.asia's domain no longer resolves; two replacements, one Russian-language
+    {'url': 'https://timesca.com/feed',                  'name': 'Times of Central Asia', 'weight': 0.85},
+    {'url': 'https://vlast.kz/feed/',                    'name': 'Vlast.kz (RU)',  'weight': 0.80},
     {'url': 'https://thediplomat.com/regions/centralasia/feed/', 'name': 'The Diplomat CA', 'weight': 0.85},
 ]
 
