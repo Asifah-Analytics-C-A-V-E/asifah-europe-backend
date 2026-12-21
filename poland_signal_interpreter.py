@@ -746,22 +746,22 @@ def _score_consensus_integrity(hybrid, wedge, cohab, spine, attrition):
 
     if integrity >= 80:
         state = 'holding'
-        reading = (f'Consensus integrity HOLDING ({integrity}/100). Pressure present but the '
+        reading = ('Consensus integrity HOLDING. Pressure present but the '
                    'support-for-Ukraine consensus is not visibly fracturing this cycle.')
     elif integrity >= 60:
         state = 'strained'
-        reading = (f'Consensus integrity STRAINED ({integrity}/100). Attrition is registering. '
+        reading = ('Consensus integrity STRAINED. Attrition is registering. '
                    'The campaign is not designed to flip Poland -- it is designed to make '
                    'holding the line expensive, and the tape shows the bill being run up.')
     elif integrity >= 40:
         state = 'fracturing'
-        reading = (f'Consensus integrity FRACTURING ({integrity}/100). Multiple attrition vectors '
+        reading = ('Consensus integrity FRACTURING. Multiple attrition vectors '
                    'are live simultaneously. This is the condition the hybrid campaign exists to '
                    'produce, and it is the condition under which Polish support for Ukraine has '
                    'historically become a contested domestic question rather than a settled one.')
     else:
         state = 'contested'
-        reading = (f'Consensus integrity CONTESTED ({integrity}/100). Support for Ukraine reads as '
+        reading = ('Consensus integrity CONTESTED. Support for Ukraine reads as '
                    'an open domestic argument on this cycle\'s tape rather than a national given.')
 
     return {'integrity': integrity, 'state': state, 'reading': reading}
@@ -916,11 +916,11 @@ def _build_top_signals(consensus, hybrid, casualty, wedge, spine, migration,
 
     if consensus['state'] in ('fracturing', 'contested'):
         s.append({'priority': 1, 'category': 'consensus_integrity',
-                  'short_text': f"Consensus {consensus['state'].upper()} ({consensus['integrity']}/100)",
+                  'short_text': f"Consensus {consensus['state'].upper()}",
                   'long_text': consensus['reading'], 'pressure_type': 'diplomatic'})
     elif consensus['state'] == 'strained':
         s.append({'priority': 2, 'category': 'consensus_integrity',
-                  'short_text': f"Consensus STRAINED ({consensus['integrity']}/100) — attrition registering",
+                  'short_text': "Consensus STRAINED — attrition registering",
                   'long_text': consensus['reading'], 'pressure_type': 'diplomatic'})
 
     if wedge['multi_axis'] or wedge['band'] in ('elevated', 'high'):

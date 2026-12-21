@@ -543,14 +543,14 @@ def build_top_signals(scan_data):
             'level':      theatre_level, 'icon': ICON_RED,
             'color':      '#b91c1c' if theatre_level >= 5 else '#ef4444',
             'short_text': '%s AZERBAIJAN L%d - Acute balancing stress' % (FLAG, theatre_level),
-            'long_text':  'AZERBAIJAN at L%d (score %d/100). Russia rupture L%d, corridor L%d.' % (theatre_level, theatre_score, ru, am),
+            'long_text':  'AZERBAIJAN at L%d. Russia rupture L%d, corridor L%d.' % (theatre_level, ru, am),
         })
     elif theatre_level >= 3:
         signals.append({
             'priority':   8, 'category': 'theatre_high', 'theatre': 'azerbaijan',
             'level':      theatre_level, 'icon': ICON_ORANGE, 'color': '#f97316',
             'short_text': '%s AZERBAIJAN L%d - Elevated activity' % (FLAG, theatre_level),
-            'long_text':  'AZERBAIJAN at L%d (score %d/100). Lead wheels: Russia L%d, Iran L%d, corridor L%d.' % (theatre_level, theatre_score, ru, ir, am),
+            'long_text':  'AZERBAIJAN at L%d. Lead wheels: Russia L%d, Iran L%d, corridor L%d.' % (theatre_level, ru, ir, am),
         })
 
     # ----- 4. Russia rupture (the live wire) -----

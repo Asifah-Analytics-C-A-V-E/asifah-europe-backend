@@ -402,14 +402,14 @@ def build_top_signals(scan_data):
             'level':      theatre_level, 'icon': '\U0001f534',
             'color':      '#dc2626' if theatre_level >= 5 else '#ef4444',
             'short_text': '%s CYPRUS L%d - Division crisis' % (FLAG, theatre_level),
-            'long_text':  'CYPRUS at L%d division crisis (score %d/100). Inbound Turkish posture L%d.' % (theatre_level, theatre_score, tp),
+            'long_text':  'CYPRUS at L%d division crisis. Inbound Turkish posture L%d.' % (theatre_level, tp),
         })
     elif theatre_level >= 3:
         signals.append({
             'priority':   8, 'category': 'theatre_high', 'theatre': 'cyprus',
             'level':      theatre_level, 'icon': '\U0001f7e0', 'color': '#f97316',
             'short_text': '%s CYPRUS L%d - Division pressure' % (FLAG, theatre_level),
-            'long_text':  'CYPRUS at L%d division pressure (score %d/100). Turkey posture L%d, EEZ L%d.' % (theatre_level, theatre_score, tp, ez),
+            'long_text':  'CYPRUS at L%d division pressure. Turkey posture L%d, EEZ L%d.' % (theatre_level, tp, ez),
         })
 
     # ----- 3. Turkey posture (the KEY inbound signal; also the spoke feed) -----

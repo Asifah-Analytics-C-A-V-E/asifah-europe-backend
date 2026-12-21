@@ -833,7 +833,7 @@ def _extract_diplomatic_signals(theatre, raw_data, threat_int):
                 'pressure_type':  'diplomatic',
                 'short_text':     f'{flag} {display}: Diplomatic track {short_status} ({scenario[:40]})',
                 'long_text':      f'{flag} {display} diplomatic track: {active_count} active + '
-                                  f'{signaled_count} signaled off-ramp triggers (score {score}/100). '
+                                  f'{signaled_count} signaled off-ramp triggers. '
                                   f'Scenario: {scenario}.',
                 'diplomatic_active_count':   active_count,
                 'diplomatic_signaled_count': signaled_count,
@@ -899,7 +899,7 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, score, so_what
             'short_text': raw_data.get('signal_text_short') or
                           f'{flag} {display} L{effective_level} — {tracker_label}',
             'long_text':  raw_data.get('signal_text_long') or
-                          f'{flag} {display} at {_ts_level(effective_level)} -- {tracker_label} (score {score}/100)',
+                          f'{flag} {display} at {_ts_level(effective_level)} -- {tracker_label}',
         })
 
     # Theatre-active (L1-L3 — rhetoric/warning/direct-threat tier) — v2.3.0 NEW
@@ -923,7 +923,7 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, score, so_what
             'short_text': raw_data.get('signal_text_short') or
                           f'{flag} {display} L{threat_int} — {tracker_label}',
             'long_text':  raw_data.get('signal_text_long') or
-                          f'{flag} {display} at {_ts_level(threat_int)} -- {tracker_label} (score {score}/100)',
+                          f'{flag} {display} at {_ts_level(threat_int)} -- {tracker_label}',
         })
 
     # Russia-specific legacy fallbacks
@@ -1184,8 +1184,7 @@ def _build_bluf_prose(posture, trackers):
         # ---- Turkey: swing-state framing, always named ----
         if theatre == 'turkey':
             sentence = (
-                f"Turkey (swing-state watch) at {_ts_level(threat)}, "
-                f"score {score}/100"
+                f"Turkey (swing-state watch) at {_ts_level(threat)}"
             )
             if lead:
                 sentence += f" -- lead signal: {lead}"
@@ -1206,7 +1205,7 @@ def _build_bluf_prose(posture, trackers):
             nato    = _safe_int(raw.get('nato_flank_level'))
             arctic  = _safe_int(raw.get('arctic_level'))
             if threat >= 1 or nuclear >= 3 or nato >= 3:
-                sentence = f"Russia composite {_ts_level(threat)}, score {score}/100"
+                sentence = f"Russia composite {_ts_level(threat)}"
                 vector_phrases = []
                 if nuclear >= 3:
                     vector_phrases.append(f"nuclear signaling at {_ts_level(nuclear)}")
@@ -1232,7 +1231,7 @@ def _build_bluf_prose(posture, trackers):
         if theatre == 'greenland':
             us_lvl = _safe_int(raw.get('us_pressure_level'))
             if threat >= 1 or us_lvl >= 3:
-                sentence = f"Greenland sovereignty {_ts_level(threat)}, score {score}/100"
+                sentence = f"Greenland sovereignty {_ts_level(threat)}"
                 if us_lvl >= 3:
                     sentence += (
                         f" -- inbound US pressure L{us_lvl}, a pattern "
@@ -1248,7 +1247,7 @@ def _build_bluf_prose(posture, trackers):
 
         # ---- Generic named sentence (Ukraine, Belarus, Hungary, future) ----
         if threat >= 1:
-            sentence = f"{name} -- {_ts_level(threat)}, score {score}/100"
+            sentence = f"{name} -- {_ts_level(threat)}"
             if lead:
                 sentence += f" -- lead signal: {lead}"
             # If the LEAD signal is diplomatic, the escalation tail would

@@ -1159,7 +1159,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
 
     if diplomatic_score >= 30:
         situation_parts.append(
-            f'DIPLOMATIC TRACK ACTIVE (score {diplomatic_score}/100): '
+            f'DIPLOMATIC TRACK ACTIVE: '
             f'{diplomatic_track.get("scenario", "")}. '
             f'Trump-Putin engagement is the primary off-ramp variable. '
             f'Watch Ukraine territorial concessions language as the key indicator.'
@@ -1322,7 +1322,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
 
     if diplomatic_score >= 30:
         assessment_parts.append(
-            f'However: diplomatic track at {diplomatic_score}/100 introduces off-ramp potential. '
+            f'However: an active diplomatic track introduces off-ramp potential. '
             f'Unlike 2022, Trump-Putin engagement creates structural possibility of Ukraine settlement. '
             f'If settlement emerges, Russian pressure on NATO flanks reduces significantly.'
         )

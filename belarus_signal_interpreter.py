@@ -572,7 +572,7 @@ def _build_so_what(scan_data, red_lines_triggered, green_lines_triggered,
     if diplomatic['score'] > 0:
         assessment_parts.append(
             f"Diplomatic track: {diplomatic['scenario'].lower()} "
-            f"(score {diplomatic['score']})."
+            f"({diplomatic['score']} signals)."
         )
 
     # Active green lines
@@ -674,7 +674,7 @@ def _build_top_signals(red_lines_triggered, green_lines_triggered,
             'category':   'diplomatic',
             'level':      'normal',
             'short_text': f"Diplomatic Track: {diplomatic['scenario']}",
-            'long_text':  f"Diplomatic score: {diplomatic['score']}. "
+            'long_text':  f"Diplomatic signals: {diplomatic['score']}. "
                           f"Active green lines: {diplomatic['active_green_lines_count']}.",
             'icon':       '🤝',
             'source_link': '/rhetoric-belarus.html#diplomatic',
