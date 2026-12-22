@@ -61,20 +61,27 @@ _migration_lock = threading.Lock()
 # Sourced from UNHCR ODP Greece Sea Arrivals + Hellenic Coast Guard reporting.
 # ------------------------------------------------------------------
 STATIC_BASELINE = {
-    'data_as_of':    '2026-05-03',
-    'ytd_total':     7589,     # overall arrivals YTD 2026
-    'sea_arrivals':  5615,
-    'land_arrivals': 1974,
+    'data_as_of':    '2026-11-29',
+    'ytd_total':     45044,    # overall arrivals YTD 2026 (UNHCR, as of 29 Nov, via DW)
+    'sea_arrivals':  37648,    # UNHCR, as of 29 Nov
+    'land_arrivals': 7396,     # total minus sea, same UNHCR release
+    # Route figures come from different releases than the totals above; see routes_note.
     'routes': {
-        'crete_gavdos':   3184,   # Libya -> southern Greece (now the dominant route)
-        'aegean_islands': 2431,   # Turkey -> eastern Aegean (down sharply YoY)
-        'evros_land':     1974,   # Greece-Turkey land border
+        'crete_gavdos':   21000,  # Libya -> southern Greece (now the dominant route); minister, 30 Oct
+        'aegean_islands': 7000,   # Turkey -> eastern Aegean (down sharply YoY); minister, 30 Oct
+        'evros_land':     7396,   # Greece-Turkey land border (= land arrivals, UNHCR 29 Nov)
     },
+    'routes_as_of':  '2026-10-30',
+    'routes_note':   ('Crete and Aegean figures are the Migration Minister\'s rounded counts of 30 Oct 2026 '
+                      '("about 21,000" and roughly 7,000). Crete passed 25,000 by 30 Nov (Kathimerini). '
+                      'Evros = UNHCR land arrivals to 29 Nov.'),
+    # Sea arrivals by nationality, UNHCR ODP (government data), as of 31 Oct 2026
     'top_nationalities': [
-        {'name': 'Afghanistan', 'count': None},
-        {'name': 'Sudan',       'count': None},
-        {'name': 'Egypt',       'count': None},
-        {'name': 'Bangladesh',  'count': None},
+        {'name': 'Sudan',       'count': 10391},
+        {'name': 'Bangladesh',  'count': 7569},
+        {'name': 'Afghanistan', 'count': 2105},
+        {'name': 'Egypt',       'count': 1998},
+        {'name': 'Eritrea',     'count': 1415},
     ],
     'prior_year': {
         'year':            2025,
@@ -93,6 +100,8 @@ STATIC_BASELINE = {
     'sources': [
         {'name': 'UNHCR Operational Data Portal - Greece Sea Arrivals',
          'url':  'https://data.unhcr.org/en/situations/europe-sea-arrivals/location/24489'},
+        {'name': 'UNHCR Greece press release on Crete arrivals (3 Dec 2026)',
+         'url':  'https://www.unhcr.org/gr/en/node/1333'},
         {'name': 'Hellenic Coast Guard', 'url': 'https://www.hcg.gr/'},
         {'name': 'IOM Missing Migrants Project (Mediterranean)',
          'url':  'https://missingmigrants.iom.int/region/mediterranean'},
