@@ -501,75 +501,101 @@ def get_ukraine_news(force_refresh=False):
 # STATIC HUMANITARIAN DATA
 # ========================================
 
-# Sources: IOM DTM Round 22 (Jan 2026), OCHA HNRP 2026, UNICEF HAC 2026,
-# UN HRMMU (2025 annual), Ukrinform (daily casualty tracker)
-# Last updated: March 10, 2026
+# Sources: IOM DTM (Round 22 Jan 2026, Round 23 Mar 2026, preliminary results Dec 2026),
+# OCHA HNRP 2026, UNICEF HAC 2026 + Sitrep 62, UN HRMMU (2025 annual + 2026 updates),
+# UNHCR / Eurostat (refugees), Ukrainian MoD / General Staff (Russian losses)
+# Last updated: December 22, 2026
 
 STATIC_HUMANITARIAN = {
-    'last_manual_update': '2026-03-10',
-    'data_period': 'Full-scale invasion since Feb 24, 2022; Year 4 ongoing',
-    'note': 'Static figures from IOM DTM R22, OCHA, UNICEF, and UN HRMMU. Updated manually.',
+    'last_manual_update': '2026-12-22',
+    'data_period': 'Full-scale invasion since Feb 24, 2022; Year 5 ongoing',
+    'note': 'Static figures from IOM DTM, UNHCR/Eurostat, OCHA, UNICEF, and UN HRMMU. Updated manually; each block carries its own as_of.',
 
     'displacement': {
-        'total_idps': 3712000,
-        'returnees': 4405000,
-        'idps_in_frontline_raions': 1279000,
+        'total_idps': 3700000,              # IOM preliminary estimate, Dec 2026 ("an estimated 3.7 million")
+        'returnees': 4405000,               # DTM R22 (Jan 2026); no newer returnee total found
+        'idps_in_frontline_raions': 1200000,  # IOM preliminary, Dec 2026 ("1.2 million living in frontline areas")
         'idps_pct_of_population': 11.9,
         'top_hosting_oblasts': [
-            {'oblast': 'Dnipropetrovska', 'idps': 560000, 'pct': 15},
-            {'oblast': 'Kharkivska', 'idps': 463000, 'pct': 12},
+            # DTM GPS Round 23 (Mar 2026) oblast breakdown
+            {'oblast': 'Dnipropetrovska', 'idps': 611000, 'pct': 16},
+            {'oblast': 'Kharkivska', 'idps': 469000, 'pct': 12},
             {'oblast': 'Kyiv City', 'idps': 341000, 'pct': 9},
-            {'oblast': 'Kyivska', 'idps': 311000, 'pct': 8},
+            {'oblast': 'Kyivska', 'idps': 315000, 'pct': 8},
         ],
         'top_origin_oblasts': ['Donetska (22%)', 'Kharkivska', 'Zaporizka', 'Luhanska'],
-        'protracted_displacement_pct': 71,
+        'protracted_displacement_pct': 69,   # DTM R23 (Mar 2026)
         'returned_from_abroad_still_idp': 372000,
-        'source': 'IOM DTM General Population Survey Round 22 (Jan 2026)',
+        'source': ('IOM preliminary results, Dec 2026 (totals, via Interfax-Ukraine); '
+                   'IOM DTM GPS Round 23, Mar 2026 (oblast breakdown, protracted share); '
+                   'DTM Round 22, Jan 2026 (returnees, share of population, origin, returned from abroad)'),
         'source_url': 'https://dtm.iom.int/ukraine',
-        'as_of': '2025-12-31',
-        'note': '71% of IDPs have been displaced for over 2 years. 34% of all IDPs live in frontline raions.'
+        'as_of': '2026-12-16',
+        'note': ('IOM preliminary estimate (Dec 2026): ~3.7M still displaced inside Ukraine, 1.2M of them in frontline areas. '
+                 '69% of IDPs displaced for over 2 years (DTM R23, Mar 2026).')
     },
 
     'refugees_abroad': {
-        'total_refugees_europe': 6300000,
+        'total_refugees_europe': 5200000,   # UNHCR: "over 5.2 million" in European states (Jul 2026)
         'eu_temporary_protection': True,
         'tp_expiry': '2027-03-04',          # extended by the EU Council in June 2025
         'tp_extension_uncertain': False,
         'top_hosting_countries': [
-            {'country': 'Poland', 'refugees': 960000},
-            {'country': 'Germany', 'refugees': 1200000},
-            {'country': 'Czech Republic', 'refugees': 380000},
+            # Germany / Poland / Czechia: Eurostat temporary protection, 30 Sep 2026.
+            # UK / Spain: older figures, no newer number found in this review.
+            {'country': 'Poland', 'refugees': 858545},
+            {'country': 'Germany', 'refugees': 1300070},
+            {'country': 'Czech Republic', 'refugees': 391720},
             {'country': 'United Kingdom', 'refugees': 250000},
             {'country': 'Spain', 'refugees': 200000},
         ],
-        'return_intention_pct': 60,
-        'source': 'UNHCR / IOM DTM',
+        'return_intention_pct': 49,
+        'source': ('UNHCR Lives on Hold 7 (Jul 2026) for totals and intentions; '
+                   'Eurostat temporary protection (30 Sep 2026) for DE/PL/CZ'),
         'source_url': 'https://data.unhcr.org/en/situations/ukraine',
-        'as_of': '2025-12-31',
-        'note': '60% of refugees surveyed expressed intention to return when conditions allow.'
+        'as_of': '2026-07-31',
+        'note': ('49% of refugees surveyed still hope or plan to return one day; only 3% plan to within 12 months '
+                 '(UNHCR, Jul 2026). Nearly 5.8M refugees from Ukraine recorded globally. '
+                 'EU temporary protection: 4.37M on 30 Sep 2026 (Eurostat).')
     },
 
     'civilian_casualties': {
-        'killed_2025': 2500,
-        'injured_2025': 12000,
+        'killed_2025': 2514,                 # HRMMU 2025 annual (12 Jan 2026)
+        'injured_2025': 12142,
         'change_vs_2024': '+31%',
+        # 2026 year to date (HRMMU, Jan-Oct 2026, reported 3 Dec 2026)
+        'killed_2026_ytd': 2957,
+        'injured_2026_ytd': 17218,
+        'ytd_2026_period': 'Jan-Oct 2026',
+        # Latest HRMMU periodic report (OHCHR, 9 Dec 2026): 1 Jun - 30 Nov 2026
+        'killed_jun_nov_2026': 2087,
+        'injured_jun_nov_2026': 12390,
+        'jun_nov_2026_change_yoy': '+76%',
+        # Older split, not refreshed in this review (no newer killed/injured split found)
         'children_killed_verified_total': 745,
         'children_injured_verified_total': 2375,
+        'children_casualties_verified_total': 3946,   # UN-verified killed or injured since Feb 2022 (UNICEF, 25 Aug 2026)
+        'children_killed_2026_ytd': 114,              # Jan-Oct 2026 (UNICEF citing HRMMU, 20 Nov 2026)
+        'children_injured_2026_ytd': 1030,
         'child_casualties_increase_2025': '+160% in Kyiv vs 2024',
-        'deadliest_year_note': '2025 was the deadliest year for civilians since the full-scale invasion began',
-        'source': 'UN Human Rights Monitoring Mission in Ukraine (HRMMU)',
-        'source_url': 'https://ukraine.un.org/en/268922',
-        'as_of': '2025-12-31',
-        'note': 'Short-range drones are primary cause of civilian casualties in frontline areas.'
+        'deadliest_year_note': ('2026 is already deadlier than 2025: the first ten months of 2026 saw more civilian '
+                                'deaths than all of 2025, which was itself the deadliest year since 2022 (HRMMU, Nov 2026)'),
+        'source': 'UN Human Rights Monitoring Mission in Ukraine (HRMMU) / OHCHR; UNICEF for child figures',
+        'source_url': 'https://news.un.org/en/story/2026/11/1168828',
+        'as_of': '2026-12-09',
+        'note': ('Almost 18,000 civilians killed and almost 58,000 injured since Feb 2022 (HRMMU, Nov 2026). '
+                 'Long-range weapons caused more than half of Oct 2026 casualties; short-range drones and '
+                 'glide bombs dominate in frontline areas.')
     },
 
     'russian_losses': {
-        'total_casualties_approx': 1275000,
-        'daily_average_recent': 950,
-        'source': 'Ukrainian Armed Forces General Staff via Ukrinform',
-        'source_url': 'https://www.ukrinform.net/rubric-ato',
-        'as_of': '2026-03-10',
-        'note': 'Ukrainian estimates. Western intelligence estimates may differ. Includes killed and wounded.'
+        'total_casualties_approx': 1696624,
+        'daily_average_recent': 2270,   # Nov 2026 total 68,104 / 30 days (General Staff monthly figure)
+        'source': 'Ukrainian Ministry of Defence / Armed Forces General Staff',
+        'source_url': 'https://mod.gov.ua/en/news/total-russian-combat-losses-in-ukraine-as-of-december-20-2026',
+        'as_of': '2026-12-20',
+        'note': ('Ukrainian estimates. Western intelligence estimates may differ. Includes killed and wounded. '
+                 'Nov 2026 was a record month (68,104, General Staff); daily average derived from that total.')
     },
 
     'energy_infrastructure': {
@@ -589,15 +615,16 @@ STATIC_HUMANITARIAN = {
         'target_2026': 4100000,
         'hnrp_funding_required_billions': 2.3,
         'hnrp_2025_funded_pct': 52,
-        'unicef_appeal_millions': 388,
-        'unicef_target_people': 4300000,
-        'unicef_target_children': 725000,
+        'unicef_appeal_millions': 400,      # UNICEF Sitrep 62 (Jan-Sep 2026)
+        'unicef_target_people': 4300000,    # UNICEF (Dec 2025); no newer figure found
+        'unicef_target_children': 752000,   # UNICEF Sitrep 62 (Jan-Sep 2026)
         'reconstruction_cost_billions': 486,
         'reconstruction_timeline': '10 years',
-        'source': 'OCHA HNRP 2026 / UNICEF HAC 2026 / World Bank',
+        'source': 'OCHA HNRP 2026 / UNICEF HAC 2026 + Sitrep 62 / World Bank',
         'source_url': 'https://www.unocha.org/ukraine',
-        'as_of': '2026-01-13',
-        'note': '$486B reconstruction needed over next decade — 2.8x Ukraine 2023 GDP.'
+        'as_of': '2026-09-30',
+        'note': ('$486B reconstruction needed over next decade — 2.8x Ukraine 2023 GDP. HNRP 2026 (10.8M in need) '
+                 'is still the current plan; 2026-27 Winter Response Plan seeks $358.4M to reach 2.1M people.')
     },
 
     'frontline_situation': {

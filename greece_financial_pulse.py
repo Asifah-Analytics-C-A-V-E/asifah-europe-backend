@@ -60,13 +60,14 @@ ECB_KEY  = 'M.GR+DE.L.L40.CI.0000.EUR.N.Z'
 # ECB monthly pull fails. Update + bump data_as_of when re-reviewed. The tile
 # surfaces 'live: false' and the as-of so it never reads as a live number.
 STATIC_SPREAD = {
-    'spread_bps': 93.0,
-    'change_bps': None,
-    'gr_yield':   3.53,
-    'de_yield':   2.60,
-    'period':     '2026-06',
-    'source':     'Static fallback (approx; live ECB pull pending)',
-    'data_as_of': '2026-06-26',
+    'spread_bps': 89.5,     # 4.19 - 3.2955 (Nov 2026 monthly averages)
+    'change_bps': -10.0,    # vs Oct 2026 spread of 99.4 bps (4.41 - 3.4159)
+    'gr_yield':   4.19,
+    'de_yield':   3.296,
+    'period':     '2026-11',
+    'source':     ('Static fallback: OECD/ECB monthly 10Y government bond yields via FRED '
+                   '(IRLTLT01GRM156N, IRLTLT01DEM156N); live ECB pull pending'),
+    'data_as_of': '2026-12-15',
 }
 
 _pulse_running = False

@@ -141,7 +141,7 @@ RUSSIA_LEADERSHIP = [
         'since':     '2000',
         'note':      'Longest-serving Russian/Soviet leader since Stalin. ICC arrest warrant March 2023.',
         'risk_note': 'ICC warrant — unlawful deportation of Ukrainian children',
-        'data_as_of': '2026-04-11',
+        'data_as_of': '2026-12-19',   # role re-confirmed in news of this date (Dec 2026 review)
     },
     {
         'name':      'Mikhail Mishustin',
@@ -150,7 +150,7 @@ RUSSIA_LEADERSHIP = [
         'since':     '2020',
         'note':      'Technocrat managing wartime economy. Budget reoriented to defense.',
         'risk_note': None,
-        'data_as_of': '2026-04-11',
+        'data_as_of': '2026-12-16',   # role re-confirmed in news of this date (Dec 2026 review)
     },
     {
         'name':      'Sergei Lavrov',
@@ -159,7 +159,7 @@ RUSSIA_LEADERSHIP = [
         'since':     '2004',
         'note':      'Primary diplomatic face internationally. Statements reflect Kremlin policy directly.',
         'risk_note': None,
-        'data_as_of': '2026-04-11',
+        'data_as_of': '2026-12-05',   # role re-confirmed in news of this date (Dec 2026 review)
     },
     {
         'name':      'Andrei Belousov',
@@ -186,7 +186,7 @@ RUSSIA_LEADERSHIP = [
         'since':     '2023',
         'note':      'Ukraine war commander. Survived Prigozhin mutiny.',
         'risk_note': 'Position historically volatile — Ukraine setbacks reshuffle military leadership',
-        'data_as_of': '2026-04-11',
+        'data_as_of': '2026-12-18',   # role re-confirmed in news of this date (Dec 2026 review)
     },
     {
         'name':      'Nikolai Patrushev',
@@ -195,7 +195,7 @@ RUSSIA_LEADERSHIP = [
         'since':     '2023',
         'note':      'Hardline silovik ideologue. Putin\'s closest ideological ally.',
         'risk_note': None,
-        'data_as_of': '2026-04-11',
+        'data_as_of': '2026-08-17',   # role re-confirmed in news of this date (Dec 2026 review)
     },
     {
         'name':      'Dmitry Medvedev',
@@ -204,18 +204,18 @@ RUSSIA_LEADERSHIP = [
         'since':     '2020',
         'note':      'Primary Kremlin nuclear rhetoric instrument. Statements are deliberate Kremlin signaling.',
         'risk_note': '📡 Asifah tracks Medvedev rhetoric as nuclear coercion proxy',
-        'data_as_of': '2026-04-11',
+        'data_as_of': '2026-11-23',   # role re-confirmed in news of this date (Dec 2026 review)
     },
 ]
 
 STATIC_ECONOMIC = {
-    'defense_spending_gdp_pct': {'value': '6–8%', 'note': 'Highest since Cold War', 'source': 'SIPRI', 'source_url': 'https://www.sipri.org/', 'data_as_of': '2025'},
+    'defense_spending_gdp_pct': {'value': '7.5%', 'note': '2025 military burden; ~$190B, +5.9% real vs 2024. Highest since Cold War', 'source': 'SIPRI Military Expenditure Database (Apr 2026)', 'source_url': 'https://www.sipri.org/sites/default/files/2026-04/2604_milex_2025.pdf', 'data_as_of': '2026-04-27'},
     'frozen_reserves_usd':      {'value': '~$300B', 'note': 'Frozen in Western jurisdictions', 'source': 'EU/G7/US Treasury', 'source_url': 'https://www.treasury.gov/resource-center/sanctions', 'data_as_of': '2024'},
-    'g7_oil_price_cap':         {'value': '$60/bbl', 'note': 'Russia consistently selling above via shadow fleet', 'source': 'G7/IEA', 'source_url': 'https://www.iea.org/', 'data_as_of': '2024'},
-    'cbr_key_rate':             {'value': '14%', 'note': 'Held Oct 23 2026 (peak 21% in late 2024); inflation ~6.8% (Oct 19)', 'source': 'Central Bank of Russia', 'source_url': 'https://www.cbr.ru/eng/hd_base/keyrate/', 'data_as_of': '2026-10-23'},
+    'g7_oil_price_cap':         {'value': '$44.10/bbl', 'note': 'EU cap (dynamic mechanism, cut from the original G7 $60 level); frozen for 12 months in the EU 21st package, Jul 23 2026. Russia sells above it via shadow fleet', 'source': 'European Commission / EU Council', 'source_url': 'https://finance.ec.europa.eu/news/new-dynamic-mechanism-lower-price-cap-russian-crude-oil-4410-barrel-2026-01-15_en', 'data_as_of': '2026-07-23'},
+    'cbr_key_rate':             {'value': '14%', 'note': 'Held Dec 18 2026 (peak 21% in late 2024); annual inflation ~7.8% (Dec 14, CBR estimate); CBR signalled it may consider a hike', 'source': 'Central Bank of Russia', 'source_url': 'https://www.cbr.ru/eng/hd_base/keyrate/', 'data_as_of': '2026-12-18'},
     'swift_status':             {'value': 'EXCLUDED', 'note': 'Major banks disconnected Feb 2022', 'source': 'EU Council', 'source_url': 'https://www.consilium.europa.eu/', 'data_as_of': '2022-02'},
     'brain_drain_estimate':     {'value': '500K–1M', 'note': 'Emigrated since Feb 2022, disproportionately tech-skilled', 'source': 'Novaya Gazeta / academic est.', 'source_url': 'https://novayagazeta.ru/', 'data_as_of': '2024'},
-    'china_trade_bilateral':    {'value': '$240B+/yr', 'note': 'Russia\'s primary trading partner, replacing Western goods', 'source': 'SIPRI / Chinese Customs', 'source_url': 'https://www.sipri.org/', 'data_as_of': '2024'},
+    'china_trade_bilateral':    {'value': '$228B/yr', 'note': 'Russia\'s primary trading partner, replacing Western goods. 2025 turnover $228.1B, down 6.9% y/y (first fall since 2020)', 'source': 'China General Administration of Customs (via TASS)', 'source_url': 'https://tass.com/economy/2070849', 'data_as_of': '2026-01-14'},
 }
 
 STATIC_WAR_STATUS = {
