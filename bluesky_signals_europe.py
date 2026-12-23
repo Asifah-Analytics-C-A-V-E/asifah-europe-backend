@@ -125,11 +125,11 @@ BLUESKY_ACCOUNTS_EUROPE = [
     #    moved), mfaromania (Jun 2025), mszrp (Polish-language MFA, May 2026 bar
     #    one quote), radek-sikorski (Aug 2025), errnews (inactive since Aug 2025),
     #    moldovamatters.md (Apr 2025), belarusfiles (Jul 2025).
-    ('euvsdisinfo.eu',                1.0, ['poland', 'belarus', 'ukraine', 'moldova', 'hungary'],
+    ('euvsdisinfo.eu',                1.0, ['poland', 'belarus', 'ukraine', 'moldova', 'hungary', 'baltics'],
         'EUvsDisinfo (EEAS) — Russian disinformation cases; posts daily (moved off euvsdisinfo.bsky.social)'),
     ('polandmfa.bsky.social',         1.1, ['poland'],
         'Polish MFA (English) — listed on gov.pl; posts every few weeks'),
-    ('lithuaniamfa.bsky.social',      1.1, ['belarus', 'poland'],
+    ('lithuaniamfa.bsky.social',      1.1, ['belarus', 'poland', 'baltics'],
         'Lithuania MFA — Belarus border, balloons, Russia; posts and reposts weekly'),
     ('ro.rfi.fr',                     0.9, ['moldova', 'romania'],
         'RFI Romania (Romanian) — many posts a day; Moldova and Romania trackers keep only on-topic posts'),

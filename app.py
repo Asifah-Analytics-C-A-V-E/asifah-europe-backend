@@ -368,6 +368,15 @@ except ImportError as e:
     ROMANIA_RHETORIC_AVAILABLE = False
     print(f"[Europe Backend] ⚠️ Romania rhetoric tracker not available: {e}")
 
+# Baltics rhetoric tracker (Dec 23 2026 -- europe_rhetoric_engine; Russia-front build #2)
+try:
+    from rhetoric_tracker_baltics import register_baltics_rhetoric_endpoints
+    BALTICS_RHETORIC_AVAILABLE = True
+    print("[Europe Backend] ✅ Baltics rhetoric tracker loaded")
+except ImportError as e:
+    BALTICS_RHETORIC_AVAILABLE = False
+    print(f"[Europe Backend] ⚠️ Baltics rhetoric tracker not available: {e}")
+
 # UK City of London & financial pulse (v1.9.3, Nov 4 2026 -- uk-stability.html's backend)
 try:
     from uk_city_pulse import register_uk_city_endpoints
@@ -691,6 +700,9 @@ TRAVEL_ADVISORY_CODES = {
                                 # carve-out for Transnistria -- the split IS the story.
     'uk': ['UK'],               # FIPS 'UK' = United Kingdom (ISO is GB). v1.9.2
     'romania': ['RO'],          # FIPS 'RO' (matches ISO). Dec 23 2026
+    'lithuania': ['LH'],        # FIPS 'LH' (ISO is LT). Dec 23 2026
+    'latvia': ['LG'],           # FIPS 'LG' (ISO is LV). Dec 23 2026
+    'estonia': ['EN'],          # FIPS 'EN' (ISO is EE). Dec 23 2026
 }
 
 TRAVEL_ADVISORY_LEVELS = {
@@ -993,6 +1005,21 @@ TARGET_BASELINES = {
     'romania': {
         'base_adjustment': +6,
         'description': 'Front-line NATO state on the Black Sea -- Russian drones crossing from strikes on Ukraine\'s Danube ports (Izmail, Reni) into Tulcea/Galati, drone hits on merchant ships off Sulina (Oct-Dec 2026), Russian-coordinated sabotage plots (Defence Ministry, Dec 2026), the cancelled 2024 election over Russian-linked interference, Moldova\'s EU anchor, Constanta grain route, Mihail Kogalniceanu and Deveselu (US missile defence)'
+    },
+    # Dec 23 2026 -- the Baltics (Russia-front build #2). Front-line NATO
+    # states, same base as Poland (+5): an event confirmed by 2+ outlets is
+    # what should move them, not their location.
+    'lithuania': {
+        'base_adjustment': +5,
+        'description': 'Front-line NATO state between Belarus and Russia\'s Kaliningrad, guarding the Suwalki Gap; drones from Belarus shot down over its territory (Sep-Nov 2026); smuggling balloons from Belarus closing Vilnius airport and border crossings; Germany\'s permanent brigade'
+    },
+    'latvia': {
+        'base_adjustment': +5,
+        'description': 'Front-line NATO state bordering Russia and Belarus; a drone hit an oil depot at Rezekne (May 2026); large Russian-speaking minority; migrant pressure from Belarus; Baltic Sea cable and shadow-fleet exposure'
+    },
+    'estonia': {
+        'base_adjustment': +5,
+        'description': 'Front-line NATO state on Russia\'s border at Narva; Russian jets and drones crossing its airspace (Article 4 request Sep 2025); a strike on the Auvere power station (Mar 2026); undersea cables and pipelines to Finland cut; GPS jamming'
     }
 }
 
@@ -1584,6 +1611,60 @@ TARGET_KEYWORDS = {
             'romania drone', 'romania russia', 'nicusor dan',
         ]
     },
+    # Dec 23 2026 -- the Baltics (Russia-front build #2). The deep reading is in
+    # rhetoric_tracker_baltics.py; these feed the three Europe landing cards.
+    # NEVER add bare 'Riga': the v1.5 gate is a substring match and 'riga'
+    # sits inside 'frigate'.
+    'lithuania': {
+        # ── QUERY TIER (first 8 = the only keywords APIs ever see) ──
+        'keywords': [
+            'Lithuania', 'Vilnius', 'Lithuanian', 'Suwalki Gap',
+            'Lithuania drone', 'Lithuania Belarus', 'Kaliningrad', 'Lithuania balloons',
+            # ── RELEVANCE NET (v1.5 gate reads the FULL list) ──
+            'Gitanas Nauseda', 'Seimas', 'Kaunas', 'Klaipeda', 'Vilnius airport',
+            'Lithuanian airspace', 'Lithuania border', 'German brigade Lithuania',
+            'Panzerbrigade 45', 'Lithuania Russia', 'Lithuania NATO', 'Lithuania sabotage',
+            # Lithuanian
+            'Lietuva', 'Lietuvos', 'dronas', 'balionai', 'Baltarusija',
+            # Russian
+            'Литва', 'Вильнюс', 'Калининград',
+        ],
+        'reddit_keywords': [
+            'lithuania', 'lithuanian', 'vilnius', 'suwalki', 'kaliningrad', 'lithuania belarus',
+        ]
+    },
+    'latvia': {
+        'keywords': [
+            'Latvia', 'Latvian', 'Riga Latvia', 'Latvia drone',
+            'Latvia Russia', 'Latvia Belarus', 'Daugavpils', 'Rezekne',
+            'Edgars Rinkevics', 'Saeima', 'Latvian airspace', 'Latvia border',
+            'Latvia NATO', 'Latvia sabotage', 'Latvia Russian speakers', 'Latvia migrants',
+            'in Riga', 'Riga airport',
+            # Latvian
+            'Latvija', 'Latvijas', 'drons', 'Krievija', 'Baltkrievija',
+            # Russian
+            'Латвия', 'Рига',
+        ],
+        'reddit_keywords': [
+            'latvia', 'latvian', 'riga', 'daugavpils', 'latvia russia',
+        ]
+    },
+    'estonia': {
+        'keywords': [
+            'Estonia', 'Tallinn', 'Estonian', 'Narva',
+            'Estonia airspace', 'Estonia Russia', 'Estlink', 'Estonia drone',
+            'Riigikogu', 'Tartu', 'Estonian airspace',
+            'Estonia border', 'Estonia NATO', 'Estonia sabotage', 'Gulf of Finland',
+            'Balticconnector', 'Estonia GPS jamming', 'Auvere',
+            # Estonian
+            'Eesti', 'Venemaa', 'droon', 'õhuruum',
+            # Russian
+            'Эстония', 'Таллин', 'Нарва',
+        ],
+        'reddit_keywords': [
+            'estonia', 'estonian', 'tallinn', 'narva', 'estonia russia',
+        ]
+    },
 }
 
 # ========================================
@@ -1749,6 +1830,9 @@ REDDIT_SUBREDDITS = {
     'moldova': ['moldova', 'romania', 'europe', 'geopolitics', 'worldnews'],
     'uk': ['unitedkingdom', 'ukpolitics', 'UKPersonalFinance', 'Scotland', 'northernireland', 'europe', 'geopolitics', 'worldnews'],   # v1.9.2
     'romania': ['romania', 'europe', 'geopolitics', 'worldnews', 'CredibleDefense'],   # Dec 23 2026
+    'lithuania': ['lithuania', 'baltics', 'europe', 'geopolitics', 'worldnews'],    # Dec 23 2026
+    'latvia': ['latvia', 'baltics', 'europe', 'geopolitics', 'worldnews'],          # Dec 23 2026
+    'estonia': ['Eesti', 'baltics', 'europe', 'geopolitics', 'worldnews'],          # Dec 23 2026
 }
 
 # ========================================
@@ -2084,7 +2168,8 @@ _MIL_LEVELS = ('normal', 'elevated', 'high', 'surge')
 MILITARY_BOOST_TARGETS = {'ukraine', 'poland', 'turkey', 'greece', 'cyprus',
                           'armenia', 'hungary', 'kazakhstan',
                           'uk',   # v1.9.2: Royal Navy / Akrotiri / South Atlantic posture
-                          'romania'}   # Dec 23 2026: needs the ME military tracker's 'romania' actor (reads nothing until then)
+                          'romania',   # Dec 23 2026: ME military tracker 'romania' actor
+                          'lithuania', 'latvia', 'estonia'}   # Dec 23 2026: need the ME military tracker's Baltic actors (read nothing until then)
 
 
 def _read_military_cache():
@@ -4077,6 +4162,19 @@ def _run_threat_scan(target, days=7):
         except Exception as e:
             print(f"Romania Google News error: {e}")
 
+    if target in ('lithuania', 'latvia', 'estonia'):
+        # Dec 23 2026 -- one Google News pass per Baltic card (free, keyless).
+        # The Baltics rhetoric tracker runs its own wider set for the deep page.
+        _baltic_q = {
+            'lithuania': ('Lithuania drone OR Belarus OR balloons OR Kaliningrad OR "Suwalki"', 'Lithuania News'),
+            'latvia':    ('Latvia drone OR Russia OR Belarus OR border OR sabotage', 'Latvia News'),
+            'estonia':   ('Estonia Russia OR airspace OR Narva OR cable OR drone', 'Estonia News'),
+        }[target]
+        try:
+            rss_articles.extend(fetch_google_news_rss(*_baltic_q))
+        except Exception as e:
+            print(f"{target.title()} Google News error: {e}")
+
     if target == 'uk':
         # v1.9.2 -- two Google News passes, one per City lens, plus one for the
         # territories edge. Google News is the free, keyless lane.
@@ -5035,6 +5133,12 @@ if UK_RHETORIC_AVAILABLE:
 if ROMANIA_RHETORIC_AVAILABLE:
     register_romania_rhetoric_endpoints(app, force_gate=_public_force_allowed)
     print("[Europe Backend] ✅ Romania rhetoric routes registered")
+
+# Register Baltics rhetoric tracker (Dec 23 2026). One page, three Russia
+# spokes (lithuania / latvia / estonia); first scan ~7 min after boot, then 12h.
+if BALTICS_RHETORIC_AVAILABLE:
+    register_baltics_rhetoric_endpoints(app, force_gate=_public_force_allowed)
+    print("[Europe Backend] ✅ Baltics rhetoric routes registered")
 
 # Register UK City pulse (v1.9.3)
 if UK_CITY_AVAILABLE:
