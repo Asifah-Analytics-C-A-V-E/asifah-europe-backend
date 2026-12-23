@@ -341,6 +341,15 @@ except ImportError as e:
     HUNGARY_PULSE_AVAILABLE = False
     print(f"[Europe Backend] ⚠️ Hungary financial pulse not available: {e}")
 
+# Romania financial pulse (Dec 23 2026 -- Romania stability page)
+try:
+    from romania_financial_pulse import register_romania_financial_endpoints
+    ROMANIA_PULSE_AVAILABLE = True
+    print("[Europe Backend] ✅ Romania financial pulse module loaded")
+except ImportError as e:
+    ROMANIA_PULSE_AVAILABLE = False
+    print(f"[Europe Backend] ⚠️ Romania financial pulse not available: {e}")
+
 # UK rhetoric tracker (v1.10.0, Nov 4 2026 night -- first tracker on europe_rhetoric_engine)
 try:
     from rhetoric_tracker_uk import register_uk_rhetoric_endpoints
@@ -681,6 +690,7 @@ TRAVEL_ADVISORY_CODES = {
                                 # Advisory is L2 nationally with an L4 do-not-travel
                                 # carve-out for Transnistria -- the split IS the story.
     'uk': ['UK'],               # FIPS 'UK' = United Kingdom (ISO is GB). v1.9.2
+    'romania': ['RO'],          # FIPS 'RO' (matches ISO). Dec 23 2026
 }
 
 TRAVEL_ADVISORY_LEVELS = {
@@ -974,6 +984,15 @@ TARGET_BASELINES = {
     'uk': {
         'base_adjustment': +3,
         'description': 'Pressure state, not conflict state -- City of London dirty-money exposure (Russian/Gulf capital, OFSI sanctions enforcement), gilt-market fiscal sensitivity (Burnham government, Chancellor Healey, first budget Oct 28 2026), overseas-territory flashpoints (Falklands, Gibraltar, Chagos/Diego Garcia, Akrotiri), Scotland/Northern Ireland union questions, AUKUS and Ukraine commitments'
+    },
+    # Dec 23 2026 -- Romania (Russia-front build #1). A front-line NATO state,
+    # not a conflict state: Russian drones aimed at Ukraine's Danube ports
+    # cross into Tulcea and Galati, drones have hit merchant ships off Sulina
+    # since Oct 2026, and the Defence Ministry reports Russian-coordinated
+    # sabotage plots. Base sits between Poland (front line) and the UK (+3).
+    'romania': {
+        'base_adjustment': +6,
+        'description': 'Front-line NATO state on the Black Sea -- Russian drones crossing from strikes on Ukraine\'s Danube ports (Izmail, Reni) into Tulcea/Galati, drone hits on merchant ships off Sulina (Oct-Dec 2026), Russian-coordinated sabotage plots (Defence Ministry, Dec 2026), the cancelled 2024 election over Russian-linked interference, Moldova\'s EU anchor, Constanta grain route, Mihail Kogalniceanu and Deveselu (US missile defence)'
     }
 }
 
@@ -1541,7 +1560,30 @@ TARGET_KEYWORDS = {
             'Gibraltar', 'Chagos', 'AUKUS', 'Scotland independence',
             'Northern Ireland', 'Healey budget',
         ]
-    }
+    },
+    # Dec 23 2026 -- Romania (Russia-front build #1). The deep reading lives
+    # in rhetoric_tracker_romania.py; this entry feeds the Europe landing card.
+    'romania': {
+        # ── QUERY TIER (first 8 = the only keywords APIs ever see) ──
+        'keywords': [
+            'Romania', 'Bucharest', 'Romanian airspace', 'Constanta',
+            'Romania drone', 'Nicusor Dan', 'Tulcea', 'Sulina',
+            # ── RELEVANCE NET (v1.5 gate reads the FULL list) ──
+            'Romanian', 'Luca Niculescu', 'Galati', 'Danube Delta', 'Mihail Kogalniceanu',
+            'Deveselu', 'Romania NATO', 'Romania Russia', 'Romania sabotage',
+            'Romania Black Sea', 'Romanian waters', 'Romania Moldova', 'Calin Georgescu',
+            'Romania election', 'AUR party', 'George Simion', 'Neptun Deep',
+            # Romanian (native script -- the gate and native GDELT read these)
+            'România', 'spațiul aerian', 'dronă rusească', 'drona ruseasca',
+            'Marea Neagră', 'MApN', 'CSAT', 'sabotaj', 'Nicușor Dan',
+            # Russian (how Moscow frames it)
+            'Румыния', 'Бухарест', 'Констанца',
+        ],
+        'reddit_keywords': [
+            'romania', 'romanian', 'bucharest', 'constanta', 'tulcea',
+            'romania drone', 'romania russia', 'nicusor dan',
+        ]
+    },
 }
 
 # ========================================
@@ -1706,6 +1748,7 @@ REDDIT_SUBREDDITS = {
     'belgium': ['belgium', 'europe', 'geopolitics', 'worldnews'],
     'moldova': ['moldova', 'romania', 'europe', 'geopolitics', 'worldnews'],
     'uk': ['unitedkingdom', 'ukpolitics', 'UKPersonalFinance', 'Scotland', 'northernireland', 'europe', 'geopolitics', 'worldnews'],   # v1.9.2
+    'romania': ['romania', 'europe', 'geopolitics', 'worldnews', 'CredibleDefense'],   # Dec 23 2026
 }
 
 # ========================================
@@ -2040,7 +2083,8 @@ _MIL_LEVELS = ('normal', 'elevated', 'high', 'surge')
 # second military boost would count the same evidence twice.
 MILITARY_BOOST_TARGETS = {'ukraine', 'poland', 'turkey', 'greece', 'cyprus',
                           'armenia', 'hungary', 'kazakhstan',
-                          'uk'}   # v1.9.2: Royal Navy / Akrotiri / South Atlantic posture
+                          'uk',   # v1.9.2: Royal Navy / Akrotiri / South Atlantic posture
+                          'romania'}   # Dec 23 2026: needs the ME military tracker's 'romania' actor (reads nothing until then)
 
 
 def _read_military_cache():
@@ -3805,6 +3849,15 @@ def _run_threat_scan(target, days=7):
         except Exception as e:
             print(f"Moldova GDELT (ron) error: {e}")
 
+    # Romania (Dec 23 2026): one Romanian-language GDELT pass, same lane as Moldova's.
+    if target == 'romania':
+        try:
+            articles_gdelt_uk.extend(fetch_gdelt_articles(
+                'Romania OR Constanta OR Tulcea OR drona OR "spatiul aerian"',
+                days, 'ron'))
+        except Exception as e:
+            print(f"Romania GDELT (ron) error: {e}")
+
     articles_reddit = fetch_social_lane(
         target,
         TARGET_KEYWORDS[target]['reddit_keywords'],
@@ -4014,6 +4067,15 @@ def _run_threat_scan(target, days=7):
                 rss_articles.extend(articles)
             except Exception as e:
                 print(f"Hungary GDELT ({lang}) error: {e}")
+
+    if target == 'romania':
+        # Dec 23 2026 -- one Google News pass (free, keyless). The rhetoric
+        # tracker runs its own wider set; this one only feeds the landing card.
+        try:
+            rss_articles.extend(fetch_google_news_rss(
+                'Romania drone OR airspace OR "Black Sea" OR sabotage OR NATO OR Sulina', 'Romania News'))
+        except Exception as e:
+            print(f"Romania Google News error: {e}")
 
     if target == 'uk':
         # v1.9.2 -- two Google News passes, one per City lens, plus one for the
@@ -4956,6 +5018,11 @@ if GREECE_PULSE_AVAILABLE:
 if HUNGARY_PULSE_AVAILABLE:
     register_hungary_financial_endpoints(app)
     print("[Europe Backend] ✅ Hungary financial pulse routes registered")
+
+# Register Romania financial pulse (Dec 23 2026)
+if ROMANIA_PULSE_AVAILABLE:
+    register_romania_financial_endpoints(app)
+    print("[Europe Backend] ✅ Romania financial pulse routes registered")
 
 # Register UK rhetoric tracker (v1.10.0). The engine runs its own background
 # loop (first scan ~5 min after boot, then every 12h); ?refresh is force-gated.
