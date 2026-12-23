@@ -350,6 +350,15 @@ except ImportError as e:
     UK_RHETORIC_AVAILABLE = False
     print(f"[Europe Backend] ⚠️ UK rhetoric tracker not available: {e}")
 
+# Romania rhetoric tracker (Dec 23 2026 -- europe_rhetoric_engine; Russia-front build #1)
+try:
+    from rhetoric_tracker_romania import register_romania_rhetoric_endpoints
+    ROMANIA_RHETORIC_AVAILABLE = True
+    print("[Europe Backend] ✅ Romania rhetoric tracker loaded")
+except ImportError as e:
+    ROMANIA_RHETORIC_AVAILABLE = False
+    print(f"[Europe Backend] ⚠️ Romania rhetoric tracker not available: {e}")
+
 # UK City of London & financial pulse (v1.9.3, Nov 4 2026 -- uk-stability.html's backend)
 try:
     from uk_city_pulse import register_uk_city_endpoints
@@ -4953,6 +4962,12 @@ if HUNGARY_PULSE_AVAILABLE:
 if UK_RHETORIC_AVAILABLE:
     register_uk_rhetoric_endpoints(app, force_gate=_public_force_allowed)
     print("[Europe Backend] ✅ UK rhetoric routes registered")
+
+# Register Romania rhetoric tracker (Dec 23 2026). Same engine as the UK:
+# first scan ~6 min after boot, then every 12h; ?refresh is force-gated.
+if ROMANIA_RHETORIC_AVAILABLE:
+    register_romania_rhetoric_endpoints(app, force_gate=_public_force_allowed)
+    print("[Europe Backend] ✅ Romania rhetoric routes registered")
 
 # Register UK City pulse (v1.9.3)
 if UK_CITY_AVAILABLE:

@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 
 import requests
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'   # Dec 23 2026: Romanian adjective forms (rusesc, ruseasca)
 SPOKE_TTL = 30 * 3600            # scans run every ~12h; 30h survives one missed cycle
 VOLUME_FOR_L2 = 5                # items naming Russia + country before volume reads L2
 FRONT_CAP = 4
@@ -49,7 +49,7 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN')
 RUSSIA_RX = re.compile(
     r'\b(russia\w*|kremlin|moscow|putin|rosj\w*|rosyjsk\w*|moskw\w*|'
     r'росси\w*|российск\w*|кремл\w*|москв\w*|путин\w*|расі\w*|расійск\w*|'
-    r'rusia\w*|rus[aă]\w*|rusij\w*|rus[uų]\w*|krievij\w*|venemaa\w*|ven[aä]j[aä]\w*|'
+    r'rusia\w*|rus[aă]\w*|rusesc\w*|ruseasc\w*|rusij\w*|rus[uų]\w*|krievij\w*|venemaa\w*|ven[aä]j[aä]\w*|'
     r'русия\w*|руск\w*)', re.I)
 
 THREADS = {

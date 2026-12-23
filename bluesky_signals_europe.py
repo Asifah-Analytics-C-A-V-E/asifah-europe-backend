@@ -131,8 +131,8 @@ BLUESKY_ACCOUNTS_EUROPE = [
         'Polish MFA (English) — listed on gov.pl; posts every few weeks'),
     ('lithuaniamfa.bsky.social',      1.1, ['belarus', 'poland'],
         'Lithuania MFA — Belarus border, balloons, Russia; posts and reposts weekly'),
-    ('ro.rfi.fr',                     0.9, ['moldova'],
-        'RFI Romania (Romanian) — many posts a day; Moldova tracker keeps only Moldova-topic posts'),
+    ('ro.rfi.fr',                     0.9, ['moldova', 'romania'],
+        'RFI Romania (Romanian) — many posts a day; Moldova and Romania trackers keep only on-topic posts'),
     ('kyivindependent.com',           0.9, ['ukraine'],
         'The Kyiv Independent — English, posts hourly (Ukraine only: the feed is broad)'),
 
