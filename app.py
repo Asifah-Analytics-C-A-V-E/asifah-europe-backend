@@ -549,6 +549,63 @@ def cache_clear(key=None):
 # ========================================
 # REDIS THREAT SCORE CACHE (persistent across deploys)
 # ========================================
+def upstash_unwrap(raw):
+    """Read back a value stored in Upstash.
+
+    Dec 23 2026 FIX -- the stored Pressure Index never came back.
+    The old save posted to /set/<key> with json={"value": payload}. Upstash
+    stores the request body as the value, so Redis held the literal text
+    {"value": "<the scan>"}. The reader parsed that, found no 'cached_at', and
+    treated every stored scan as missing: after each deploy, and on whichever
+    gunicorn worker did not run the refresh, every card read "Awaiting first
+    background scan". This reads both shapes -- the old wrapped one still in
+    Redis, and the plain one saves now write."""
+    try:
+        obj = json.loads(raw) if isinstance(raw, (str, bytes)) else raw
+    except Exception:
+        return None
+    if isinstance(obj, dict) and set(obj.keys()) == {'value'} and isinstance(obj['value'], str):
+        try:
+            return json.loads(obj['value'])
+        except Exception:
+            return None
+    return obj
+
+
+def upstash_set(key, value_str, ex_seconds=None, timeout=10):
+    """SET key value [EX n] as an Upstash command, so Redis holds the value
+    itself (not a {"value": ...} wrapper). Returns True on HTTP 200."""
+    if not (UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN):
+        return False
+    cmd = ['SET', key, value_str]
+    if ex_seconds:
+        cmd += ['EX', str(int(ex_seconds))]
+    try:
+        r = requests.post(UPSTASH_REDIS_URL,
+                          headers={"Authorization": f"Bearer {UPSTASH_REDIS_TOKEN}",
+                                   "Content-Type": "application/json"},
+                          json=cmd, timeout=timeout)
+        return r.status_code == 200
+    except Exception as e:
+        print(f"[Redis] SET {key} error: {str(e)[:100]}")
+        return False
+
+
+def upstash_lock(key, ttl_seconds):
+    """SET key 1 NX EX ttl -- True if this process got the lock (or Redis is
+    unreachable, so work is never blocked by a missing cache)."""
+    if not (UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN):
+        return True
+    try:
+        r = requests.post(UPSTASH_REDIS_URL,
+                          headers={"Authorization": f"Bearer {UPSTASH_REDIS_TOKEN}",
+                                   "Content-Type": "application/json"},
+                          json=['SET', key, '1', 'NX', 'EX', str(int(ttl_seconds))], timeout=5)
+        return r.json().get('result') == 'OK'
+    except Exception:
+        return True
+
+
 def load_threat_cache_redis(target, days=7):
     """Load threat score from Upstash Redis."""
     key = f"{THREAT_REDIS_PREFIX}{target}_{days}d"
@@ -561,9 +618,10 @@ def load_threat_cache_redis(target, days=7):
             )
             data = resp.json()
             if data.get("result"):
-                cache = json.loads(data["result"])
-                print(f"[Threat Cache] Loaded {target} from Redis")
-                return cache
+                cache = upstash_unwrap(data["result"])
+                if isinstance(cache, dict) and cache:
+                    print(f"[Threat Cache] Loaded {target} from Redis")
+                    return cache
         except Exception as e:
             print(f"[Threat Cache] Redis load error for {target}: {e}")
     return None
@@ -576,16 +634,9 @@ def save_threat_cache_redis(target, data, days=7):
     if UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN:
         try:
             payload = json.dumps(data, default=str)
-            resp = requests.post(
-                f"{UPSTASH_REDIS_URL}/set/{key}",
-                headers={
-                    "Authorization": f"Bearer {UPSTASH_REDIS_TOKEN}",
-                    "Content-Type": "application/json"
-                },
-                json={"value": payload},
-                timeout=10
-            )
-            if resp.status_code == 200:
+            # Dec 23 2026: plain SET (was /set/<key> + {"value": ...}, which
+            # stored a wrapper the reader could not use -- see upstash_unwrap).
+            if upstash_set(key, payload):
                 print(f"[Threat Cache] ✅ Saved {target} to Redis")
         except Exception as e:
             print(f"[Threat Cache] Redis save error for {target}: {e}")
@@ -610,72 +661,106 @@ def is_threat_cache_fresh_redis(target, days=7):
 # ========================================
 # BACKGROUND REFRESH THREAD
 # ========================================
+def _stored_scan_age(target, days=7):
+    """Seconds since this country's stored scan was saved, or None if none."""
+    cached = load_threat_cache_redis(target, days)
+    if not isinstance(cached, dict) or not cached.get('cached_at'):
+        return None, None
+    try:
+        at = datetime.fromisoformat(str(cached['cached_at']).replace('Z', '+00:00'))
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - at).total_seconds(), cached
+    except Exception:
+        return None, cached
+
+
+REFRESH_CHECK_SECONDS = 30 * 60      # how often the loop looks for countries that are due
+TRAVEL_ADVISORY_TTL = 24 * 60 * 60   # State Dept advisories change rarely
+
+
 def _refresh_all_caches():
     """
-    Refresh all cached data in the background.
-    Runs every CACHE_TTL seconds so no user request ever triggers a cold scan.
+    Keep every country's 7-day Pressure Index no more than 12h old.
+
+    Dec 23 2026 -- twice a day PER COUNTRY, not once per deploy.
+    Before: every boot waited 90s and re-scanned all ~22 countries (7-8 minutes
+    of GDELT/RSS/Bluesky/Telegram), then slept 12h. On a day with ten deploys
+    that was ten full re-scans, and with two gunicorn workers each running this
+    loop, up to twice that. Now the loop wakes every 30 minutes, reads each
+    country's stored scan from Redis, and scans only the countries whose stored
+    read is 12h old or more. A Redis lock per country stops the second worker
+    (or an overlapping instance during a deploy) from scanning the same country
+    at the same time. Countries still get a fresh read twice a day; deploys no
+    longer cost a full re-scan.
     """
-    # Let the app fully boot before first refresh cycle
-    print("[Background Refresh] Waiting 90s for app to stabilize before first refresh...")
+    print("[Background Refresh] Waiting 90s for app to stabilize before first check...")
     time.sleep(90)
 
-    targets = list(TARGET_KEYWORDS.keys())
-
     while True:
-        print(f"\n[Background Refresh] Starting full cache refresh at {datetime.now(timezone.utc).isoformat()}")
-        start = time.time()
-
-        # Refresh each country threat assessment
+        targets = list(TARGET_KEYWORDS.keys())
+        scanned, warmed = [], []
         for target in targets:
             try:
-                print(f"[Background Refresh] Refreshing {target}...")
+                age, stored = _stored_scan_age(target, 7)
+                if age is not None and age < CACHE_TTL:
+                    # Still fresh: warm this worker's memory, no scan.
+                    if stored and not cache_get(f'threat_{target}_7d'):
+                        cache_set(f'threat_{target}_7d', stored)
+                    warmed.append(target)
+                    continue
+                if not upstash_lock(f'refresh_lock:europe:threat:{target}', 15 * 60):
+                    continue   # another worker is scanning this country right now
+                print(f"[Background Refresh] Refreshing {target} (stored read "
+                      f"{'missing' if age is None else f'{age/3600:.1f}h old'})...")
                 data = _run_threat_scan(target, days=7)
                 cache_set(f'threat_{target}_7d', data)
                 save_threat_cache_redis(target, data, days=7)
+                scanned.append(target)
                 print(f"[Background Refresh] ✓ {target} cached (probability: {data.get('probability', '?')}%)")
             except Exception as e:
                 print(f"[Background Refresh] ✗ {target} failed: {e}")
-
             # Release this target's article list before the next one loads.
-            # Serial-without-gc still accumulates: without this, ~15 countries'
-            # worth of scans stay resident and blow the 512MB ceiling (the
-            # 1:30am/1:30pm OOM). gc.collect() keeps only ONE scan live at a time.
+            # Serial-without-gc still accumulates (the 1:30am/1:30pm OOM).
             gc.collect()
-
-            # Small delay between targets to avoid hammering APIs
             time.sleep(5)
 
-        # (Nov 1 2026) NOTAM refresh removed -- airspace_watch.py runs its own loop.
+        # (Nov 1 2026) NOTAM and flight refresh live in their own modules.
 
-        # (Nov 1 2026) Flight refresh removed -- flight_watch.py runs its own loop.
-
-        time.sleep(5)
-
-        # Refresh travel advisories
+        # Travel advisories: once a day, stored in Redis so a cold start never
+        # makes a visitor wait on the State Dept API.
         try:
-            print("[Background Refresh] Refreshing travel advisories...")
-            ta_data = _run_travel_advisory_scan()
-            cache_set('travel_advisories', ta_data)
-            print(f"[Background Refresh] ✓ Travel advisories cached ({len(ta_data.get('advisories', {}))} countries)")
+            ta = load_threat_cache_redis('travel_advisories', days=1)
+            ta_age = None
+            if isinstance(ta, dict) and ta.get('cached_at'):
+                try:
+                    ta_age = (datetime.now(timezone.utc) - datetime.fromisoformat(ta['cached_at'])).total_seconds()
+                except Exception:
+                    ta_age = None
+            if ta_age is not None and ta_age < TRAVEL_ADVISORY_TTL and ta.get('advisories'):
+                if not cache_get('travel_advisories'):
+                    cache_set('travel_advisories', ta)
+            elif upstash_lock('refresh_lock:europe:travel_advisories', 15 * 60):
+                ta_data = _run_travel_advisory_scan()
+                if ta_data.get('advisories'):
+                    cache_set('travel_advisories', ta_data)
+                    save_threat_cache_redis('travel_advisories', ta_data, days=1)
+                print(f"[Background Refresh] ✓ Travel advisories ({len(ta_data.get('advisories', {}))} countries)")
         except Exception as e:
             print(f"[Background Refresh] ✗ Travel advisories failed: {e}")
 
-        # Final sweep before the long sleep so the worker sits idle at a low
-        # memory floor between cycles, not at the cycle's peak.
         gc.collect()
-
-        elapsed = time.time() - start
-        print(f"[Background Refresh] Complete in {elapsed:.1f}s. Sleeping {CACHE_TTL}s until next refresh.\n")
-
-        # Sleep until next refresh cycle
-        time.sleep(CACHE_TTL)
+        if scanned:
+            print(f"[Background Refresh] Scanned {len(scanned)} due countries: {', '.join(scanned)}; "
+                  f"{len(warmed)} still fresh.")
+        time.sleep(REFRESH_CHECK_SECONDS)
 
 
 def start_background_refresh():
     """Start the background refresh thread (daemon so it dies with the app)."""
     thread = threading.Thread(target=_refresh_all_caches, daemon=True)
     thread.start()
-    print("[Background Refresh] Thread started — will refresh all caches every 4 hours")
+    print("[Background Refresh] Thread started -- each country re-scanned when its stored read is 12h old")
 
 # ========================================
 # U.S. STATE DEPT TRAVEL ADVISORIES
@@ -1705,7 +1790,7 @@ TARGET_KEYWORDS = {
 # ========================================
 # REDDIT CONFIGURATION — EUROPE
 # ========================================
-EUROPE_BACKEND_VERSION = '1.10.2'  # Nov 6 2026: dashboard serves the last stored score between refreshes (was a blank card 4h-12h after each refresh) and sends cached_at; (1.10.1) Nov 5 2026: source census -- 10 blocked/dead feeds via Google News site: queries, lenient XML parsing; (1.10.0) Nov 4 2026 (night): UK rhetoric tracker on europe_rhetoric_engine; (1.9.3) Nov 4 2026 (late): uk_city_pulse (City of London, gilts, Lloyd's, LME); (1.9.2) United Kingdom target (City of London, gilts, territories, AUKUS); (1.9.1) Nov 3 2026 (late): Belgium Euroclear + Albania protest/migrant keywords; (1.9.0) Hungary financial pulse; (1.8.0) Europe actor matrix; (1.7.0) every live tracker boosts its card, military read
+EUROPE_BACKEND_VERSION = '1.11.0'  # Dec 23 2026: stored Pressure Index readable from Redis again (upstash_unwrap), refresh per country every 12h instead of a full re-scan per deploy, 24h/48h/30d rescans gated per window, travel advisories kept in Redis; (1.10.2) Nov 6 2026: dashboard serves the last stored score between refreshes (was a blank card 4h-12h after each refresh) and sends cached_at; (1.10.1) Nov 5 2026: source census -- 10 blocked/dead feeds via Google News site: queries, lenient XML parsing; (1.10.0) Nov 4 2026 (night): UK rhetoric tracker on europe_rhetoric_engine; (1.9.3) Nov 4 2026 (late): uk_city_pulse (City of London, gilts, Lloyd's, LME); (1.9.2) United Kingdom target (City of London, gilts, territories, AUKUS); (1.9.1) Nov 3 2026 (late): Belgium Euroclear + Albania protest/migrant keywords; (1.9.0) Hungary financial pulse; (1.8.0) Europe actor matrix; (1.7.0) every live tracker boosts its card, military read
 
 # v1.4.1 (Oct 3 2026) -- ONE version, ONE User-Agent.
 # Europe was carrying both problems at once. The version: '/' said 1.1.0, the
@@ -4651,8 +4736,12 @@ def api_europe_threat(target):
       calls hung for 10 minutes during page load.
     """
     try:
-        force = (request.args.get('force', 'false').lower() == 'true' and _public_force_allowed(request.path))
         days = int(request.args.get('days', 7))
+        # Dec 23 2026: the force gate is per country AND per window. It was per
+        # country only, so after a 7-day scan the 24h / 48h / 30-day buttons were
+        # refused for 15 minutes and the card showed an empty placeholder (0%).
+        force = (request.args.get('force', 'false').lower() == 'true'
+                 and _public_force_allowed(f"{request.path}/{days}d"))
         if target not in TARGET_KEYWORDS:
             return jsonify({
                 'success': False,
@@ -4673,11 +4762,17 @@ def api_europe_threat(target):
 
             # Check Redis (survives deploys)
             is_fresh, redis_cached = is_threat_cache_fresh_redis(target, days)
-            if is_fresh and redis_cached:
+            if redis_cached:
+                # Dec 23 2026: serve the stored read even when it is past 4h
+                # (the refresh runs every 12h) -- the card shows its date. The
+                # dashboard already did this (v1.10.2); this endpoint did not,
+                # so an expanded card went blank between refreshes.
                 redis_cached['cached'] = True
                 redis_cached['cache_source'] = 'redis'
                 redis_cached['cache_age_human'] = 'from redis'
-                cache_set(cache_key, redis_cached)  # Warm in-memory
+                redis_cached['stale'] = not is_fresh
+                if is_fresh:
+                    cache_set(cache_key, redis_cached)  # Warm in-memory
                 return jsonify(redis_cached)
 
             # ── v1.2.0 FAST PATH ─────────────────────────────────────────
@@ -4688,6 +4783,8 @@ def api_europe_threat(target):
             return jsonify({
                 'success': True,
                 'target': target,
+                'days': days,
+                'force_refused': request.args.get('force', 'false').lower() == 'true',
                 'probability': None,
                 'momentum': 'unknown',
                 'timeline': 'Awaiting first scan',
@@ -4882,7 +4979,9 @@ def api_europe_travel_advisories():
 
         data = _run_travel_advisory_scan()
         data['cached'] = False
-        cache_set('travel_advisories', data)
+        if data.get('advisories'):
+            cache_set('travel_advisories', data)
+            save_threat_cache_redis('travel_advisories', data, days=1)
 
         return jsonify(data)
 

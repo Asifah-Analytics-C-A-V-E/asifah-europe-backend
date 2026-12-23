@@ -109,6 +109,7 @@ RUNG = {0: 0, 1: 2, 2: 3, 3: 4}
 RU, UA, PL, MD, BY, KZ, TR, GR, CY, AZ, AM, US, GL, HU, IR = (
     '🇷🇺', '🇺🇦', '🇵🇱', '🇲🇩', '🇧🇾', '🇰🇿', '🇹🇷', '🇬🇷', '🇨🇾', '🇦🇿', '🇦🇲', '🇺🇸', '🇬🇱', '🇭🇺', '🇮🇷')
 NATO, SEA, SKY = '🛡️', '🌊', '🛸'
+RO, BG, LT, GB = '🇷🇴', '🇧🇬', '🇱🇹', '🇬🇧'   # Dec 23 2026: Russia-front builds + UK
 
 
 def _P(pid, kind, actor, a_flag, target, t_flag, keys, sources, theatre, note=''):
@@ -118,9 +119,10 @@ def _P(pid, kind, actor, a_flag, target, t_flag, keys, sources, theatre, note=''
 
 # The NATO-facing fronts: the core question counts how many are hot at once.
 # Russia -> Ukraine is deliberately NOT in this list -- the war is the floor.
-MOSCOW_FRONTS = ['russia>poland', 'russia>moldova', 'drones>nonbelligerents', 'black_sea',
-                 'russia>flank', 'russia>kazakhstan']
-FRONT_LABELS = {'russia>poland': 'Poland', 'russia>moldova': 'Moldova',
+MOSCOW_FRONTS = ['russia>poland', 'russia>moldova', 'russia>romania', 'russia>baltics', 'russia>bulgaria',
+                 'drones>nonbelligerents', 'black_sea', 'russia>flank', 'russia>kazakhstan']
+FRONT_LABELS = {'russia>poland': 'Poland', 'russia>moldova': 'Moldova', 'russia>romania': 'Romania',
+                'russia>baltics': 'the Baltic states', 'russia>bulgaria': 'Bulgaria',
                 'drones>nonbelligerents': 'drone incursions', 'black_sea': 'the Black Sea',
                 'russia>flank': 'the eastern-flank hybrid campaign', 'russia>kazakhstan': 'Kazakhstan'}
 
@@ -149,16 +151,38 @@ PAIRS = [
         ('redline', 'moldova', 'energy_cutoff'), ('redline', 'moldova', 'election_capture'),
         ('path', 'moldova', 'russia_pressure.level', 'int4'), ('actor', 'moldova', 'russia_inbound'),
         ('military', 'actor', 'moldova')], 'moldova'),
+    # Dec 23 2026 -- the Russia-front builds (Romania, the Baltics, Bulgaria) each have their own
+    # tracker now; these rows read them so the pairs show on those countries' cards and the fronts strip.
+    _P('russia>romania', 'pressure', 'Russia (drones · Black Sea · sabotage)', RU, 'Romania', RO,
+       ['russia', 'romania'],
+       [('actor', 'romania', 'airspace_drones'), ('actor', 'romania', 'black_sea_shipping'),
+        ('actor', 'romania', 'russian_hybrid')], 'romania',
+       note='Drones from strikes on Ukraine\'s Danube ports crossing into Romania, drone hits on shipping off '
+            'Sulina, and sabotage plots. A front-line NATO state, not a party to the war.'),
+    _P('russia>baltics', 'pressure', 'Russia (airspace · Baltic Sea · hybrid)', RU,
+       'The Baltic states (Lithuania · Latvia · Estonia)', LT, ['russia', 'lithuania', 'latvia', 'estonia'],
+       [('actor', 'baltics', 'airspace_drones'), ('actor', 'baltics', 'baltic_sea'),
+        ('actor', 'baltics', 'russian_hybrid')], 'baltics',
+       note='Read from the one Baltic tracker: drones and jets in Baltic airspace, cables and the shadow fleet '
+            'in the Baltic Sea, and sabotage, spying and influence inside the three states.'),
+    _P('russia>bulgaria', 'pressure', 'Russia (Black Sea · energy · sabotage)', RU, 'Bulgaria', BG,
+       ['russia', 'bulgaria'],
+       [('actor', 'bulgaria', 'black_sea_coast'), ('actor', 'bulgaria', 'energy_levers'),
+        ('actor', 'bulgaria', 'russian_hybrid')], 'bulgaria',
+       note='Drone hits on ships off its coast, TurkStream and the Burgas refinery as levers, and a history of '
+            'GRU sabotage at arms depots.'),
     _P('drones>nonbelligerents', 'space', 'Russian drones', SKY,
        'Countries not at war (Poland · Romania · Moldova · Baltics)', NATO,
-       ['russia', 'poland', 'moldova'],
-       [('path', 'russia', 'drone_incursion_level', 'int4'), ('redline', 'moldova', 'airspace_violation')], 'russia',
+       ['russia', 'poland', 'moldova', 'romania', 'lithuania', 'latvia', 'estonia'],
+       [('path', 'russia', 'drone_incursion_level', 'int4'), ('redline', 'moldova', 'airspace_violation'),
+        ('actor', 'romania', 'airspace_drones'), ('actor', 'baltics', 'airspace_drones')], 'russia',
        note='Drones INTO a country not at war. Battlefield strikes inside Ukraine never count here.'),
     _P('black_sea', 'space', 'Russia ↔ Ukraine at sea', SEA, 'The Black Sea (passage · mines · shipping)', SEA,
-       ['russia', 'ukraine', 'turkey'],
+       ['russia', 'ukraine', 'turkey', 'romania', 'bulgaria'],
        [('path', 'russia', 'black_sea_level', 'int4'), ('redline', 'ukraine', 'grain_corridor_disruption'),
         ('redline', 'ukraine', 'crimea_bsf_displacement'), ('chokepoint', 'military', 'black_sea'),
-        ('chokepoint', 'military', 'bosporus')], 'russia',
+        ('chokepoint', 'military', 'bosporus'), ('actor', 'romania', 'black_sea_shipping'),
+        ('actor', 'bulgaria', 'black_sea_coast')], 'russia',
        note='Read from the Russia tracker\'s Black Sea vector, Ukraine\'s grain-corridor and Black Sea Fleet red lines, and the military tracker\'s Black Sea and Bosphorus chokepoints.'),
     _P('russia>flank', 'pressure', 'Russia (hybrid · airspace)', RU, 'NATO eastern flank', NATO,
        ['russia', 'poland'],
@@ -171,8 +195,9 @@ PAIRS = [
        [('path', 'russia', 'nuclear_level', 'int4')], 'russia',
        note='Doctrine language and threats -- signalling, never use. Use would sit on the war row.'),
     _P('belarus>poland', 'pressure', 'Belarus (with Russia)', BY, 'Poland & the Baltics (weaponised migration)', PL,
-       ['belarus', 'poland'],
-       [('path', 'poland', 'instrumentalized_migration.band', 'band'), ('military', 'actor', 'belarus')], 'poland',
+       ['belarus', 'poland', 'lithuania', 'latvia'],
+       [('path', 'poland', 'instrumentalized_migration.band', 'band'), ('military', 'actor', 'belarus'),
+        ('actor', 'baltics', 'belarus_border')], 'poland',
        note='Inverted corridor: progress on the Belarus border is bad news -- the flow is the weapon.'),
     _P('turkey>cyprus', 'pressure', 'Turkey', TR, 'Cyprus (EEZ · Green Line · TRNC)', CY, ['turkey', 'cyprus'],
        [('path', 'cyprus', 'turkey_posture_level', 'int4'), ('path', 'cyprus', 'trnc_level', 'int4'),
@@ -181,6 +206,9 @@ PAIRS = [
        [('path', 'azerbaijan', 'armenia_corridor_level', 'int4')], 'azerbaijan'),
     _P('us>greenland', 'pressure', 'United States', US, 'Greenland (sovereignty)', GL, ['greenland'],
        [('path', 'greenland', 'us_pressure_level', 'int4')], 'greenland'),
+    _P('russia>uk', 'pressure', 'Russia (hybrid · sabotage · influence)', RU, 'United Kingdom', GB, ['russia', 'uk'],
+       [('actor', 'uk', 'russia_hybrid')], 'uk',
+       note='Sabotage, cyber attacks, spying and influence aimed at Britain, read from the UK tracker.'),
 
     # ---------------- RIVALRIES ----------------
     _P('turkey<>greece', 'dyad', 'Turkey', TR, 'Greece (Aegean · EEZ)', GR, ['turkey', 'greece'],
@@ -213,8 +241,8 @@ PAIRS = [
 ]
 
 COVERAGE_GAPS = [
-    'No tracker yet for Romania, the Baltic states or Finland: drone incursions there are read from the Russia '
-    'tracker\'s corpus and the military tracker, not from their own trackers.',
+    'No tracker yet for Finland: drone incursions there are read from the Russia tracker\'s corpus and the '
+    'military tracker. Romania, the Baltic states and Bulgaria read from their own trackers (Dec 23 2026).',
     'Belarus -> Poland reads Poland\'s border corridor; Belarus\'s own tracker reads regime pressure, not outbound pressure.',
 ]
 
