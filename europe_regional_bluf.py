@@ -120,6 +120,7 @@ TRACKER_KEYS = {
     'uk':        'rhetoric:uk:latest',      # v3.8.1 Nov 4 2026 -- UK tracker (europe_rhetoric_engine)
     'romania':   'rhetoric:romania:latest', # Dec 23 2026 -- Russia-front tracker (europe_rhetoric_engine)
     'baltics':   'rhetoric:baltics:latest', # Dec 23 2026 -- Lithuania/Latvia/Estonia tracker (europe_rhetoric_engine)
+    'bulgaria':  'rhetoric:bulgaria:latest', # Dec 23 2026 -- Russia-front tracker #3 (europe_rhetoric_engine)
 }
 
 THEATRE_FLAGS = {
@@ -139,6 +140,7 @@ THEATRE_FLAGS = {
     'uk':        '\U0001f1ec\U0001f1e7',  # GB (v3.8.0 -- City pulse signals; rhetoric tracker to follow)
     'romania':   '\U0001f1f7\U0001f1f4',  # RO
     'baltics':   '\U0001f1f1\U0001f1f9\U0001f1f1\U0001f1fb\U0001f1ea\U0001f1ea',  # LT LV EE
+    'bulgaria':  '\U0001f1e7\U0001f1ec',  # BG
 }
 
 THEATRE_DISPLAY = {
@@ -158,6 +160,7 @@ THEATRE_DISPLAY = {
     'uk':        'UNITED KINGDOM',
     'romania':   'ROMANIA',
     'baltics':   'BALTIC STATES',
+    'bulgaria':  'BULGARIA',
 }
 
 # Top-N signals emitted to GPI

@@ -371,6 +371,15 @@ except ImportError as e:
     BALTICS_RHETORIC_AVAILABLE = False
     print(f"[Europe Backend] ⚠️ Baltics rhetoric tracker not available: {e}")
 
+# Bulgaria rhetoric tracker (Dec 23 2026 -- europe_rhetoric_engine; Russia-front build #3)
+try:
+    from rhetoric_tracker_bulgaria import register_bulgaria_rhetoric_endpoints
+    BULGARIA_RHETORIC_AVAILABLE = True
+    print("[Europe Backend] ✅ Bulgaria rhetoric tracker loaded")
+except ImportError as e:
+    BULGARIA_RHETORIC_AVAILABLE = False
+    print(f"[Europe Backend] ⚠️ Bulgaria rhetoric tracker not available: {e}")
+
 # UK City of London & financial pulse (v1.9.3, Nov 4 2026 -- uk-stability.html's backend)
 try:
     from uk_city_pulse import register_uk_city_endpoints
@@ -697,6 +706,7 @@ TRAVEL_ADVISORY_CODES = {
     'lithuania': ['LH'],        # FIPS 'LH' (ISO is LT). Dec 23 2026
     'latvia': ['LG'],           # FIPS 'LG' (ISO is LV). Dec 23 2026
     'estonia': ['EN'],          # FIPS 'EN' (ISO is EE). Dec 23 2026
+    'bulgaria': ['BU'],         # FIPS 'BU' (ISO is BG). Dec 23 2026
 }
 
 TRAVEL_ADVISORY_LEVELS = {
@@ -1014,6 +1024,14 @@ TARGET_BASELINES = {
     'estonia': {
         'base_adjustment': +5,
         'description': 'Front-line NATO state on Russia\'s border at Narva; Russian jets and drones crossing its airspace (Article 4 request Sep 2025); a strike on the Auvere power station (Mar 2026); undersea cables and pipelines to Finland cut; GPS jamming'
+    },
+    # Dec 23 2026 -- Bulgaria (Russia-front build #3). Black Sea NATO state
+    # with a government that argues against tougher Russia sanctions. Fewer
+    # direct Russian incidents than Romania or the Baltics, so +4: an event
+    # confirmed by 2+ outlets is what should move it.
+    'bulgaria': {
+        'base_adjustment': +4,
+        'description': 'Black Sea NATO and EU state -- drones hit four ships near its coast in one week (Oct 2026); TurkStream, Russia\'s last gas pipeline into the EU, crosses it to Serbia and Hungary; Lukoil\'s Burgas refinery under a state administrator; PM Radev\'s majority government (since May 2026) held up EU sanctions and opposes a Russian visa ban; arms-depot sabotage history (GRU)'
     }
 }
 
@@ -1659,6 +1677,29 @@ TARGET_KEYWORDS = {
             'estonia', 'estonian', 'tallinn', 'narva', 'estonia russia',
         ]
     },
+    # Dec 23 2026 -- Bulgaria (Russia-front build #3). The deep reading lives in
+    # rhetoric_tracker_bulgaria.py; this entry feeds the Europe landing card.
+    # No bare 'Sofia' (a common first name) and no bare Cyrillic 'дрон' (Russian
+    # uses the same word): the v1.5 gate is a substring match.
+    'bulgaria': {
+        # ── QUERY TIER (first 8 = the only keywords APIs ever see) ──
+        'keywords': [
+            'Bulgaria', 'Bulgarian', 'Rumen Radev', 'Varna',
+            'Burgas', 'Bulgaria Russia', 'Bulgaria drone', 'Bulgaria Black Sea',
+            # ── RELEVANCE NET (v1.5 gate reads the FULL list) ──
+            'Sofia, Bulgaria', 'Roumen Radev', 'Iliana Iotova', 'Progressive Bulgaria',
+            'Kozloduy', 'Novo Selo', 'Bezmer', 'Graf Ignatievo', 'TurkStream', 'Balkan Stream',
+            'Lukoil Neftohim', 'Bulgarian waters', 'Bulgaria NATO', 'Bulgaria sanctions',
+            'Bulgaria veto', 'Shabla',
+            # Bulgarian (native script -- the gate and native GDELT read these)
+            'България', 'Радев', 'Черно море', 'Бургас', 'Варна', 'Козлодуй', 'Нефтохим',
+            # Russian (how Moscow frames it)
+            'Болгария', 'Болгарии',
+        ],
+        'reddit_keywords': [
+            'bulgaria', 'bulgarian', 'radev', 'varna', 'burgas', 'bulgaria russia',
+        ]
+    },
 }
 
 # ========================================
@@ -1827,6 +1868,7 @@ REDDIT_SUBREDDITS = {
     'lithuania': ['lithuania', 'baltics', 'europe', 'geopolitics', 'worldnews'],    # Dec 23 2026
     'latvia': ['latvia', 'baltics', 'europe', 'geopolitics', 'worldnews'],          # Dec 23 2026
     'estonia': ['Eesti', 'baltics', 'europe', 'geopolitics', 'worldnews'],          # Dec 23 2026
+    'bulgaria': ['bulgaria', 'europe', 'geopolitics', 'worldnews'],                  # Dec 23 2026
 }
 
 # ========================================
@@ -2163,7 +2205,8 @@ MILITARY_BOOST_TARGETS = {'ukraine', 'poland', 'turkey', 'greece', 'cyprus',
                           'armenia', 'hungary', 'kazakhstan',
                           'uk',   # v1.9.2: Royal Navy / Akrotiri / South Atlantic posture
                           'romania',   # Dec 23 2026: ME military tracker 'romania' actor
-                          'lithuania', 'latvia', 'estonia'}   # Dec 23 2026: need the ME military tracker's Baltic actors (read nothing until then)
+                          'lithuania', 'latvia', 'estonia',   # Dec 23 2026: need the ME military tracker's Baltic actors (read nothing until then)
+                          'bulgaria'}   # Dec 23 2026: ME military tracker 'bulgaria' actor (ME PR with this build)
 
 
 def _read_military_cache():
@@ -2792,7 +2835,7 @@ def fetch_gdelt_articles(query, days=7, language='eng'):
     if _GDELT_GATEWAY:
         _lang_map_gw = {'eng': 'en', 'rus': 'ru', 'fra': 'fr', 'ukr': 'uk',
                         'pol': 'pl', 'dan': 'da', 'deu': 'de', 'ara': 'ar',
-                        'hun': 'hu', 'ron': 'ro', 'bel': 'be'}
+                        'hun': 'hu', 'ron': 'ro', 'bel': 'be', 'bul': 'bg'}
         _q = f"({query})" if ' OR ' in query else query
         raw = _gw_fetch(_q, language=language, timespan=f'{days}d',
                         maxrecords=75, label=f'europe/{language}')
@@ -2828,7 +2871,7 @@ def fetch_gdelt_articles(query, days=7, language='eng'):
             lang_map = {
                 'eng': 'en', 'rus': 'ru', 'fra': 'fr',
                 'ukr': 'uk', 'pol': 'pl', 'dan': 'da',
-                'deu': 'de', 'ara': 'ar'
+                'deu': 'de', 'ara': 'ar', 'bul': 'bg'
             }
             lang_code = lang_map.get(language, 'en')
 
@@ -3735,7 +3778,7 @@ def scan_european_flight_disruptions(all_articles):
             has_disruption = any(keyword in text for keyword in flight_keywords)
             has_europe_context = any(loc.lower() in text for loc in [
                 'ukraine', 'russia', 'poland', 'baltic', 'europe', 'european',
-                'greenland', 'denmark', 'moldova', 'romania', 'belarus',
+                'greenland', 'denmark', 'moldova', 'romania', 'belarus', 'bulgaria',
                 'kaliningrad', 'crimea', 'kyiv', 'moscow', 'warsaw',
                 'nato', 'arctic',
                 'turkey', 'istanbul', 'ankara', 'incirlik',
@@ -3781,6 +3824,7 @@ def extract_destination(text):
         'Kaliningrad', 'Greenland', 'Iceland', 'Arctic',
         'Baltic', 'Estonia', 'Latvia', 'Lithuania',
         'Romania', 'Bucharest', 'Poland', 'Helsinki',
+        'Bulgaria', 'Varna', 'Burgas',
         'St. Petersburg', 'Saint Petersburg',
         'Turkey', 'Istanbul', 'Ankara', 'Antalya', 'Izmir',
         'Cyprus', 'Nicosia', 'Larnaca', 'Paphos', 'Limassol'
@@ -3936,6 +3980,15 @@ def _run_threat_scan(target, days=7):
                 days, 'ron'))
         except Exception as e:
             print(f"Romania GDELT (ron) error: {e}")
+
+    # Bulgaria (Dec 23 2026): one Bulgarian-language GDELT pass ('bul').
+    if target == 'bulgaria':
+        try:
+            articles_gdelt_uk.extend(fetch_gdelt_articles(
+                'България OR Радев OR Варна OR Бургас OR "Черно море"',
+                days, 'bul'))
+        except Exception as e:
+            print(f"Bulgaria GDELT (bul) error: {e}")
 
     articles_reddit = fetch_social_lane(
         target,
@@ -4168,6 +4221,15 @@ def _run_threat_scan(target, days=7):
             rss_articles.extend(fetch_google_news_rss(*_baltic_q))
         except Exception as e:
             print(f"{target.title()} Google News error: {e}")
+
+    if target == 'bulgaria':
+        # Dec 23 2026 -- one Google News pass (free, keyless). The rhetoric
+        # tracker runs its own wider set; this one only feeds the landing card.
+        try:
+            rss_articles.extend(fetch_google_news_rss(
+                'Bulgaria Russia OR "Black Sea" OR drone OR Radev OR TurkStream OR Lukoil', 'Bulgaria News'))
+        except Exception as e:
+            print(f"Bulgaria Google News error: {e}")
 
     if target == 'uk':
         # v1.9.2 -- two Google News passes, one per City lens, plus one for the
@@ -4537,6 +4599,7 @@ def _run_threat_scan(target, days=7):
         'articles_fr': [a for a in all_articles if a.get('language') == 'fr'][:20],
         'articles_uk': [a for a in all_articles if a.get('language') == 'uk'][:20],
         'articles_ro': [a for a in all_articles if a.get('language') == 'ro'][:20],
+        'articles_bg': [a for a in all_articles if a.get('language') == 'bg'][:20],   # Dec 23 2026: Bulgaria
         'articles_reddit': [a for a in all_articles if a.get('source', {}).get('name', '').startswith('r/')][:20],
         'days_analyzed': days,
         'version': f'{EUROPE_BACKEND_VERSION}-europe'
@@ -5129,6 +5192,12 @@ if ROMANIA_RHETORIC_AVAILABLE:
 if BALTICS_RHETORIC_AVAILABLE:
     register_baltics_rhetoric_endpoints(app, force_gate=_public_force_allowed)
     print("[Europe Backend] ✅ Baltics rhetoric routes registered")
+
+# Register Bulgaria rhetoric tracker (Dec 23 2026). Same engine; first scan
+# ~7 min after boot, then 12h; ?refresh is force-gated.
+if BULGARIA_RHETORIC_AVAILABLE:
+    register_bulgaria_rhetoric_endpoints(app, force_gate=_public_force_allowed)
+    print("[Europe Backend] ✅ Bulgaria rhetoric routes registered")
 
 # Register UK City pulse (v1.9.3)
 if UK_CITY_AVAILABLE:
