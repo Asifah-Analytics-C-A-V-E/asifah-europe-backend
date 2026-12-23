@@ -356,6 +356,9 @@ _NON_VECTOR_KEYS = {
     'dyad_read', 'cross_theater_fingerprints', 'contradiction_flags',
     'corpus_health', 'compound_layers', 'compound_convergence', 'levels',
     'spoke_reads', 'wheel_convergence', 'patron_subtags', 'raw',
+    # Dec 23 2026: added by the shared level_gate.py / cadence block to every
+    # tracker -- they carry a 'level' but are not vectors.
+    'level_gate', 'level_explainer', 'scan_cadence',
 }
 
 
