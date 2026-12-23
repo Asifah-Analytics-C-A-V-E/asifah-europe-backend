@@ -1099,6 +1099,125 @@ def _war_floor_lift(articles, now=None):
         return False, ''
 
 
+# ------------------------------------------------------------
+# TRUCE RULE (Dec 23 2026, Rachel): "A legit, multi reported,
+# truce/ceasefire could reduce Ukraine to L3 if we have a solid...
+# X # of days with genuine quiet. 7 days?"
+#
+# How it works:
+#   * A truce counts once _war_floor_lift() sees it: 2+ outlets, last
+#     72 hours, unhedged ("truce takes effect", "ceasefire declared").
+#   * "Genuine quiet" is measured each scan from sourced reporting: a scan
+#     is LOUD when 2+ outlets in the last 24 hours carry a strike / attack /
+#     shelling / missile / drone / offensive headline about this war
+#     (either side). The quiet clock starts at the later of the truce
+#     sighting and the last loud scan.
+#   * After 7 quiet days the floor drops from L4 to L3 -- never lower on the
+#     truce alone. Anything else that holds the level higher still does.
+#   * Loud reporting more than 3 days after the truce sighting means the
+#     truce broke: the record is cleared and a new multi-reported truce is
+#     needed. A short holiday truce (e.g. the six-day Christmas/New Year
+#     truce of Dec 2026) does not qualify by itself; it only counts if the
+#     quiet runs a full 7 days.
+#   * No Redis, or any error: the L4 floor holds (fails closed).
+# ------------------------------------------------------------
+_TRUCE_QUIET_DAYS = 7
+_TRUCE_BROKEN_AFTER_DAYS = 3
+_TRUCE_STATE_KEY = 'ukraine:truce_state'
+_WAR_LOUD = re.compile(
+    r'\bstrikes?\b|\bstruck\b|\battack(?:s|ed|ing)?\b|\bshell(?:ing|ed|s)\b|\bmissiles?\b|'
+    r'\bdrones? (?:attack|strike|raid|swarm|barrage)|\bbomb(?:s|ing|ed)?\b|\bkilled\b|\boffensive\b|\bassault\b|\bair raid|\bbarrage\b',
+    re.IGNORECASE)
+_WAR_LOUD_PLACES = re.compile(
+    r'ukrain|russia|kyiv|kiev|moscow|kremlin|zelensk|putin|odesa|odessa|kharkiv|kherson|zaporizh|'
+    r'dnipro|donetsk|donbas|luhansk|lviv|sumy|mykolaiv|crimea|sevastopol|pokrovsk|belgorod|kursk|bryansk',
+    re.IGNORECASE)
+_WAR_LOUD_EXCLUDE = re.compile(
+    r'\bno (?:strikes|attacks|shelling|drones|missiles)\b|without (?:strikes|attacks|shelling)|'
+    r'\bquiet\b|\bcalm\b|strikes? (?:a |the )?deal|\bproduc|\bfactor(?:y|ies)\b|\bdeliver|\bsuppl(?:y|ies)\b|'
+    r'\baid package|\bcontract|\bdevelop|hunger strike|anniversar|years ago|\bin 20[01]\d\b',
+    re.IGNORECASE)
+
+
+def _war_is_loud(articles, now=None):
+    """(loud, outlets). Loud = 2+ outlets in the last 24 hours with a strike
+    or combat headline about this war. Errors read as loud (fails closed)."""
+    try:
+        import banner_gate
+        hits = []
+        for a in articles or []:
+            if not isinstance(a, dict) or banner_gate.is_social(a):
+                continue
+            title = ' '.join(str(a.get('title') or '').split())
+            if (_WAR_LOUD.search(title) and _WAR_LOUD_PLACES.search(title)
+                    and not _WAR_LOUD_EXCLUDE.search(title)):
+                hits.append(a)
+        if not hits:
+            return False, []
+        sup = banner_gate.support(hits, hours=24, min_outlets=2, now=now)
+        outlets = [o for o in sup.get('outlets') or [] if o and o != 'unknown']
+        return len(outlets) >= 2, outlets
+    except Exception as e:
+        print(f'[Ukraine Rhetoric] quiet check failed closed: {str(e)[:80]}')
+        return True, []
+
+
+def _war_floor_state(articles, now=None):
+    """Returns (floor, floor_reason, info) for level_gate.apply(). floor is
+    4 (hot war) or 3 (multi-reported truce + 7 quiet days)."""
+    war_reason = 'Russia is waging a hot war on Ukrainian territory, with strikes reported daily'
+    now = now or datetime.now(timezone.utc)
+    info = {'floor': 4, 'truce_since': None, 'quiet_since': None, 'quiet_days': 0,
+            'quiet_days_needed': _TRUCE_QUIET_DAYS, 'loud_now': None}
+    try:
+        state = _redis_get(_TRUCE_STATE_KEY)
+        if not isinstance(state, dict):
+            if not (UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN):
+                return 4, war_reason, info
+            state = {}
+        truce_on, truce_reason = _war_floor_lift(articles, now=now)
+        loud, loud_outlets = _war_is_loud(articles, now=now)
+        info['loud_now'] = loud
+
+        def _ts(k):
+            try:
+                v = state.get(k)
+                return datetime.fromisoformat(v) if v else None
+            except Exception:
+                return None
+
+        truce_since = _ts('truce_since')
+        if loud:
+            if truce_since and (now - truce_since).total_seconds() > _TRUCE_BROKEN_AFTER_DAYS * 86400:
+                print(f'[Ukraine Rhetoric] truce of {truce_since.date()} broken: strike reports from {", ".join(loud_outlets[:3])}')
+                state.pop('truce_since', None)
+                state.pop('truce_reason', None)
+                truce_since = None
+            state['last_loud'] = now.isoformat()
+        if truce_on and not truce_since:
+            truce_since = now
+            state['truce_since'] = now.isoformat()
+            state['truce_reason'] = truce_reason
+        _redis_set(_TRUCE_STATE_KEY, state)
+
+        if not truce_since:
+            return 4, war_reason, info
+        last_loud = _ts('last_loud')
+        quiet_since = max(truce_since, last_loud) if last_loud else truce_since
+        quiet_days = max(0, int((now - quiet_since).total_seconds() // 86400))
+        info.update({'truce_since': truce_since.isoformat(), 'quiet_since': quiet_since.isoformat(),
+                     'quiet_days': quiet_days})
+        if quiet_days >= _TRUCE_QUIET_DAYS:
+            info['floor'] = 3
+            return 3, ('a truce reported by several outlets on %s has held, with no corroborated '
+                       'strike reports for %d days' % (truce_since.strftime('%b %d'), quiet_days)), info
+        return 4, ('%s. A truce was reported on %s; it can move to L3 after %d quiet days (%d so far)'
+                   % (war_reason, truce_since.strftime('%b %d'), _TRUCE_QUIET_DAYS, quiet_days)), info
+    except Exception as e:
+        print(f'[Ukraine Rhetoric] truce rule failed closed: {str(e)[:80]}')
+        return 4, war_reason, info
+
+
 def _write_cross_theater_fingerprints(fingerprints):
     for key, val in (fingerprints or {}).items():
         try:
@@ -1499,7 +1618,8 @@ def run_ukraine_rhetoric_scan(force=False):
     # (level_gate.py), before the cache and fingerprint writes. Word -> number
     # uses this tracker's own _SPOKE_LEVEL_BY_ALERT (elevated 4, high 4,
     # critical 5); russia_pressure.level wins when higher. War floor L4 holds
-    # unless _war_floor_lift() finds a corroborated peace/ceasefire headline.
+    # unless a multi-reported truce is followed by 7 quiet days (then L3; see
+    # _war_floor_state()).
     # The word then follows the gated number.
     _rp_lv = (result.get('russia_pressure') or {}).get('level')
     result['theatre_level'] = max(_SPOKE_LEVEL_BY_ALERT.get(result['alert_level'], 4),
@@ -1508,11 +1628,11 @@ def run_ukraine_rhetoric_scan(force=False):
         import level_gate
         result['theatre_label'] = level_gate.PLATFORM_LADDER[min(6, result['theatre_level'])][0]
         _platform = {k: {'label': v[0]} for k, v in level_gate.PLATFORM_LADDER.items()}
-        _lifted, _lift_reason = _war_floor_lift(articles)
+        _floor, _floor_reason, _floor_info = _war_floor_state(articles)
+        result['war_floor'] = _floor_info
         result = level_gate.apply(
             result, 'ukraine', ladder=_platform,
-            floor=4, floor_reason='Russia is waging a hot war on Ukrainian territory, with strikes reported daily',
-            floor_lifted=_lifted, floor_lift_reason=_lift_reason)
+            floor=_floor, floor_reason=_floor_reason)
         # level_gate 1.1.0 records a floor-held L5->L4 in level_gate.level but
         # leaves theatre_level at 5; take the gate's decided level.
         if isinstance((result.get('level_gate') or {}).get('level'), int):
