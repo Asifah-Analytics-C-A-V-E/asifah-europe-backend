@@ -338,8 +338,31 @@ ARTICLE5_KEYWORDS = [
 ]
 
 
+def _matching_articles(scan_data, keywords):
+    """News articles (not social posts) whose title, description or summary match."""
+    out = []
+    kws = [k.lower() for k in keywords or []]
+    for key in ('articles_en', 'articles_pl', 'articles_ru'):
+        for art in (scan_data.get(key) or []):
+            text = ' '.join(str(art.get(k) or '') for k in ('title', 'description', 'summary')).lower()
+            if any(k in text for k in kws):
+                out.append(art)
+    return out
+
+
 def _score_casualty_tripwire(scan_data, hybrid):
-    casualty = _check_keywords(scan_data, CASUALTY_KEYWORDS)
+    # Dec 23 2026 banner rule (banner_gate): the old count was DISTINCT
+    # KEYWORDS anywhere in one pooled text, so a single post with two casualty
+    # words read BREACHED. Now BREACHED needs fresh support -- two outlets, or
+    # one official source, in the last 72 hours -- and APPROACHING needs at
+    # least one news article (social chatter alone stays quiet).
+    casualty_articles = _matching_articles(scan_data, CASUALTY_KEYWORDS)
+    try:
+        from banner_gate import support as _support
+        casualty_support = _support(casualty_articles)
+    except Exception as _e:
+        casualty_support = {'on': False, 'outlets': [], 'reason': 'banner check unavailable: %s' % str(_e)[:60]}
+    casualty = 2 if casualty_support.get('on') else (1 if casualty_articles else 0)
     article5 = _check_keywords(scan_data, ARTICLE5_KEYWORDS)
     rung = hybrid.get('kinetic_rung', 0)
 
@@ -372,6 +395,7 @@ def _score_casualty_tripwire(scan_data, hybrid):
         reading = 'No casualty-class signal this cycle.'
 
     return {'state': state, 'casualty_signals': casualty, 'article5_signals': article5,
+            'casualty_support': casualty_support,
             'kinetic_rung': rung, 'reading': reading,
             'black_swan': state == 'BREACHED'}
 
