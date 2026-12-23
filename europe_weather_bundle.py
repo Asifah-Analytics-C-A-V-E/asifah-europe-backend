@@ -170,8 +170,16 @@ def is_weather_cache_fresh():
     try:
         cached_at = datetime.fromisoformat(cached['cached_at'])
         age = (datetime.now(timezone.utc) - cached_at).total_seconds()
-        if age < WEATHER_CACHE_TTL:
+        # Dec 23 2026: a bundle missing any current capital (an empty one, or
+        # one saved before a country was added) is not fresh -- rebuild it now
+        # instead of serving gaps until the next 3-hour tick.
+        caps = cached.get('capitals') or {}
+        complete = all(caps.get(t) for t in WEATHER_CAPITALS)
+        if age < WEATHER_CACHE_TTL and complete:
             return True, cached
+        if not complete:
+            print(f"[Weather Bundle] Cache incomplete ({sum(1 for t in WEATHER_CAPITALS if caps.get(t))}/{len(WEATHER_CAPITALS)} capitals)", flush=True)
+            return False, cached
         print(f"[Weather Bundle] Cache stale ({age/60:.0f}min old)", flush=True)
     except Exception as e:
         print(f"[Weather Bundle] Freshness check error: {e}", flush=True)
@@ -308,11 +316,13 @@ def _refresh_loop():
         try:
             # Two gunicorn workers each run this loop; only one refreshes.
             fresh, _ = is_weather_cache_fresh()
-            if not fresh and _lock('refresh_lock:europe:weather', 10 * 60):
+            if not fresh and _lock('refresh_lock:europe:weather', 30 * 60):
                 build_fresh_bundle()
         except Exception as e:
             print(f"[Weather Bundle] Refresh loop error: {e}", flush=True)
-        time.sleep(REFRESH_INTERVAL)
+        # Check every 30 min; a complete, fresh bundle is only rebuilt once it
+        # is 3.5h old, so a good day is still one Open-Meteo call per 3h.
+        time.sleep(30 * 60)
 
 
 def start_weather_refresh():
