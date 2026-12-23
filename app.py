@@ -341,14 +341,8 @@ except ImportError as e:
     HUNGARY_PULSE_AVAILABLE = False
     print(f"[Europe Backend] ⚠️ Hungary financial pulse not available: {e}")
 
-# Romania financial pulse (Dec 23 2026 -- Romania stability page)
-try:
-    from romania_financial_pulse import register_romania_financial_endpoints
-    ROMANIA_PULSE_AVAILABLE = True
-    print("[Europe Backend] ✅ Romania financial pulse module loaded")
-except ImportError as e:
-    ROMANIA_PULSE_AVAILABLE = False
-    print(f"[Europe Backend] ⚠️ Romania financial pulse not available: {e}")
+# (Dec 23 2026: Romania financial pulse removed -- Rachel's market rule: a market card only where the
+#  country moves markets beyond its borders. Romania's gas and grain rows stay in the commodity tracker.)
 
 # UK rhetoric tracker (v1.10.0, Nov 4 2026 night -- first tracker on europe_rhetoric_engine)
 try:
@@ -5117,10 +5111,6 @@ if HUNGARY_PULSE_AVAILABLE:
     register_hungary_financial_endpoints(app)
     print("[Europe Backend] ✅ Hungary financial pulse routes registered")
 
-# Register Romania financial pulse (Dec 23 2026)
-if ROMANIA_PULSE_AVAILABLE:
-    register_romania_financial_endpoints(app)
-    print("[Europe Backend] ✅ Romania financial pulse routes registered")
 
 # Register UK rhetoric tracker (v1.10.0). The engine runs its own background
 # loop (first scan ~5 min after boot, then every 12h); ?refresh is force-gated.

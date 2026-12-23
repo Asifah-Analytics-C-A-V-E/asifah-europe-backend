@@ -55,7 +55,7 @@ import re
 
 from europe_rhetoric_engine import CountryRhetoricTracker
 
-VERSION = '1.0.0'
+VERSION = '1.1.0'   # Dec 23 2026: the unasked questions (Rachel) -- spoke whys, vector meanings, standing So What
 
 _BALTIC = ['lithuania', 'lithuanian', 'latvia', 'latvian', 'estonia', 'estonian', 'baltic states', 'baltics',
            'vilnius', 'riga', 'tallinn', 'narva', 'kaunas', 'klaipeda', 'daugavpils', 'rezekne', 'tartu',
@@ -228,6 +228,8 @@ MEANINGS = {
     'governance': {
         'plain': ('Three small democracies on Russia\'s border, all spending more than NATO\'s target on defence and '
                   'building a line of border defences.'),
+        'global': ('Baltic leaders hold the EU\'s top foreign-policy and defence jobs (Kaja Kallas, Andrius Kubilius), so how '
+                   'the Baltics read the threat shapes EU sanctions and defence spending for all 27 members.'),
         'not_implied': 'Coalition changes and budget debates are ordinary politics, not instability.',
     },
     'airspace': {
@@ -247,16 +249,22 @@ MEANINGS = {
     'border': {
         'plain': ('Belarus borders Lithuania and Latvia; Russia\'s Kaliningrad sits between Lithuania and Poland. The '
                   'Suwalki Gap between them is the Baltics\' only land link to the rest of NATO.'),
+        'global': ('If the Suwalki Gap were closed, the Baltics would be cut off by land from the rest of NATO; it is the '
+                   'scenario the alliance plans around.'),
         'not_implied': 'Exercises announced in advance and routine border arrests are not escalation.',
     },
     'hybrid': {
         'plain': ('Russia works below the threshold of war: sabotage, spies, cyber attacks, GPS jamming and appeals to '
                   'Russian speakers, especially in Narva and Latvia.'),
+        'global': ('Moscow calls Russian speakers abroad "compatriots" it may protect; it used the same language about '
+                   'Georgia in 2008 and Ukraine in 2014.'),
         'not_implied': 'An arrest is serious; an unsourced claim of interference is not.',
     },
     'nato': {
         'plain': ('Germany is stationing a full brigade in Lithuania; NATO battlegroups are in all three states, and '
                   'allies police the airspace and patrol the sea.'),
+        'global': ('Allied troops in the Baltics are a tripwire: an attack on them would draw in Germany, the UK, Canada '
+                   'and the US at once.'),
         'not_implied': 'Exercises and rotations are routine.',
     },
 }
@@ -322,8 +330,19 @@ VECTOR_SO_WHAT = {
     'hybrid': (3.0, 'Reporting on Russian pressure inside the Baltics is up. ' + MEANINGS['hybrid']['not_implied']),
 }
 STANDING_SO_WHAT = [
+    # Dec 23 2026 (Rachel): build for the unasked questions -- what a lit spoke means for the country, the region,
+    # Europe and the world; what a drone overflight means; whether Russia has imperial aims here; how it moves the EU.
     'The unasked question: if Russia tests the Baltics below the threshold of war -- drones, cables, jamming, '
     'balloons -- where is the line that makes allies treat it as an attack?',
+    'What a drone overflight means: one drone is usually spillover from Russia\'s war on Ukraine, or a drone pushed '
+    'off course by jamming. Repeated drones, balloons and jets on the same border are a pattern of probing that tests '
+    'how fast NATO responds and who pays for air defence.',
+    'Does Russia have imperial aims here? The Kremlin denies any plan to attack NATO. It also calls the Soviet collapse '
+    'a catastrophe, speaks of protecting Russian "compatriots" abroad, has put Baltic officials on wanted lists over '
+    'Soviet monuments, and in 2024 briefly published, then withdrew, a plan to redraw its Baltic Sea borders. The test '
+    'is whether words become acts.',
+    'How it moves the EU: Baltic threat readings drive EU sanctions packages, the drone-defence plans for the eastern '
+    'flank and joint defence borrowing. When Baltic incidents rise, those decisions move faster.',
     'Why the Baltics matter to everyone else: the Suwalki Gap is their only land link to NATO, and a test there '
     'is a test of Article 5 everywhere.',
 ]
@@ -333,18 +352,18 @@ _COUNTRIES = {
     'lithuania': ('Lithuania',
                   re.compile(r'\b(lithuania\w*|lietuv\w*|vilni\w*|kaunas|klaip[eė]d\w*|литв\w*|литовск\w*)', re.I),
                   'Inbound target: drones and balloons from Belarus, Kaliningrad next door, and the Suwalki Gap.',
-                  'Lithuania borders Belarus and Russia\'s Kaliningrad and guards the Suwalki Gap; drones from '
-                  'Belarus have been shot down over it and balloons have closed Vilnius airport.'),
+                  'Lithuania guards the Suwalki Gap, the Baltics\' only land link to NATO. A lit spoke means pressure '
+                  'on the alliance\'s weakest point, not only on Lithuania.'),
     'latvia': ('Latvia',
                re.compile(r'\b(latvia\w*|latvij\w*|riga\b|r[iī]ga\b|daugavpils|r[eē]zekne|латви\w*|рига\b)', re.I),
                'Inbound target: a border with Russia and Belarus, drones, and a large Russian-speaking minority.',
-               'Latvia borders Russia and Belarus; a drone hit an oil depot at Rezekne in May 2026, and Russia '
-               'presses on its large Russian-speaking minority.'),
+               'Latvia borders Russia and Belarus and has a large Russian-speaking minority. A lit spoke tests '
+               'whether Moscow\'s talk of protecting "compatriots" turns into acts.'),
     'estonia': ('Estonia',
                 re.compile(r'\b(estonia\w*|eesti\b|tallinn\w*|narva\b|tartu\b|эстони\w*|таллин\w*|нарва\b)', re.I),
                 'Inbound target: Narva on the border, airspace violations and cuts to undersea cables.',
-                'Estonia borders Russia at Narva; Russian jets and drones have crossed its airspace, and undersea '
-                'cables and pipelines to Finland have been cut.'),
+                'Estonia borders Russia at Narva and sits on the Gulf of Finland, Russia\'s Baltic oil route. A lit '
+                'spoke tests NATO on NATO soil and puts that oil route in play.'),
 }
 
 
