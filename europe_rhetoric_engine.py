@@ -60,7 +60,7 @@ from urllib.parse import quote_plus
 
 import requests
 
-__version__ = '1.0.0-eu'   # Nov 4 2026 night: no duplicate So What when an event bullet already covers its vector
+__version__ = '1.1.0-eu'   # Dec 23 2026: spokes carry a sourced headline when one names both sides; optional spoke_builder hook | 1.0.0-eu Nov 4 2026 night
 
 try:
     import feedparser
@@ -495,7 +495,12 @@ class CountryRhetoricTracker:
             corro = [t for t in tripwires_global if t.get('actor') == actor and t.get('grade') == 'corroborated']
             hub_name = self.c.get('hub_names', {}).get(hub, hub.upper() if len(hub) <= 3 else hub.title())
             pair = '%s-%s' % (hub_name, self.name)
-            if corro:
+            # v1.1.0-eu: a lit line carries a real headline and outlet when one names both
+            # sides (the new-country checklist rule); the counted sentence is the fallback.
+            headline = self._spoke_headline(hub, a.get('top_articles') or [])
+            if headline and (corro or lvl >= 2):
+                top = headline
+            elif corro:
                 top = '%s: confirmed by 2+ outlets -- %s.' % (pair, self.tw_plain(corro[0]['id'])[0])
             elif lvl >= 2:
                 top = '%s reporting is busier than usual (%d items).' % (pair, n)
@@ -518,6 +523,23 @@ class CountryRhetoricTracker:
                     ttl_hours=SPOKE_TTL_HOURS):
                 written.append(hub)
         return written
+
+    def _spoke_headline(self, hub, articles):
+        """'<Country>: "headline" (Outlet)' for the first article whose title names
+        both the hub and this country, or ''."""
+        try:
+            from spoke_wheel_reader import _names_hub, _names_country
+        except ImportError:
+            return ''
+        for art in articles:
+            title = str(art.get('title') or '').strip()
+            if title and _names_hub(hub, title) and _names_country(self.slug, title):
+                outlet = art.get('outlet') or art.get('source') or ''
+                if isinstance(outlet, dict):
+                    outlet = outlet.get('name', '')
+                text = '%s: "%s"%s' % (self.name, title[:140], (' (%s)' % outlet) if outlet else '')
+                return text[:220]
+        return ''
 
     # ── the scan ────────────────────────────────────────────────────
     def scan(self, force=False, days=7):
@@ -690,6 +712,15 @@ class CountryRhetoricTracker:
         top_signals = [theatre_sig] + top_signals
 
         spokes = self.write_spokes(summaries, tripwires_global)
+        # v1.1.0-eu: a config may build extra spokes from the kept articles
+        # (the Russia-front trackers use russia_front_spokes for a gated level
+        # across all their Russia threads, not one actor's volume).
+        builder = self.c.get('spoke_builder')
+        if builder:
+            try:
+                spokes = list(spokes) + list(builder(kept) or [])
+            except Exception as ex:
+                self.log('spoke builder failed: %s' % str(ex)[:100])
         for key, ids in (self.c.get('fingerprints') or {}).items():
             hit = [i for i in ids if i in ctx['corro_ids']]
             if hit:
