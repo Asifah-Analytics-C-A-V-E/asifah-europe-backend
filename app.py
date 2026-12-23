@@ -2871,7 +2871,7 @@ def fetch_gdelt_articles(query, days=7, language='eng'):
             lang_map = {
                 'eng': 'en', 'rus': 'ru', 'fra': 'fr',
                 'ukr': 'uk', 'pol': 'pl', 'dan': 'da',
-                'deu': 'de', 'ara': 'ar'
+                'deu': 'de', 'ara': 'ar', 'bul': 'bg'
             }
             lang_code = lang_map.get(language, 'en')
 
@@ -4599,6 +4599,7 @@ def _run_threat_scan(target, days=7):
         'articles_fr': [a for a in all_articles if a.get('language') == 'fr'][:20],
         'articles_uk': [a for a in all_articles if a.get('language') == 'uk'][:20],
         'articles_ro': [a for a in all_articles if a.get('language') == 'ro'][:20],
+        'articles_bg': [a for a in all_articles if a.get('language') == 'bg'][:20],   # Dec 23 2026: Bulgaria
         'articles_reddit': [a for a in all_articles if a.get('source', {}).get('name', '').startswith('r/')][:20],
         'days_analyzed': days,
         'version': f'{EUROPE_BACKEND_VERSION}-europe'
