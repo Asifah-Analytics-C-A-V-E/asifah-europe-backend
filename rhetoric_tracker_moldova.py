@@ -1190,6 +1190,29 @@ def run_moldova_rhetoric_scan(force=False):
         'disclaimer':          interpretation.get('disclaimer'),
     }
 
+    # Dec 23 2026: numeric platform level (L0-L6) and the shared level rule
+    # (level_gate.py), before the cache and fingerprint writes. Word -> number
+    # uses this tracker's own _SPOKE_LEVEL_BY_ALERT; the stronger integer read
+    # (russia_pressure.level, the corroborated lever) wins when higher. The word
+    # then follows the gated number so the page, the Europe BLUF and the number
+    # agree. (The Russia spoke and canonical fingerprint keep carrying
+    # russia_pressure.level, an independent lever read.)
+    _rp_lv = (result.get('russia_pressure') or {}).get('level')
+    result['theatre_level'] = max(_SPOKE_LEVEL_BY_ALERT.get(result['alert_level'], 1),
+                                  _rp_lv if isinstance(_rp_lv, int) and not isinstance(_rp_lv, bool) else 0)
+    try:
+        import level_gate
+        result['theatre_label'] = level_gate.PLATFORM_LADDER[min(6, result['theatre_level'])][0]
+        _platform = {k: {'label': v[0]} for k, v in level_gate.PLATFORM_LADDER.items()}
+        result = level_gate.apply(result, 'moldova', ladder=_platform)
+        _lv = int(result['theatre_level'])
+        if _lv != _SPOKE_LEVEL_BY_ALERT.get(result['alert_level']):
+            result['alert_level'] = ('critical' if _lv >= 4 else 'high' if _lv == 3
+                                     else 'elevated' if _lv == 2 else 'normal')
+        alert = result['alert_level']
+    except Exception as _lg_err:
+        print(f'[Moldova Tracker] level gate skipped: {str(_lg_err)[:80]}')
+
     _redis_set(REDIS_KEY_LATEST, result)
     fps = interpretation.get('cross_theater_fingerprints') or {}
     _write_canonical_spoke_fingerprint(result, fps)   # Russia wheel

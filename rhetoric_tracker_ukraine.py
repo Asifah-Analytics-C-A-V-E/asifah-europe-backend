@@ -70,6 +70,7 @@ ENDPOINTS:
 
 import os
 import json
+import re
 import time
 import threading
 import requests
@@ -1046,6 +1047,58 @@ def _alert_level_from_score(score):
         return 'elevated'   # WAR FLOOR -- sustained active-war tempo
 
 
+# Dec 23 2026 -- Rachel's rule: "UKRAINE is in a state of 'hot' war - so
+# falling below L4 shouldn't happen unless we see major diplomatic headlines
+# (peace agreements, etc., ceasefire declared, and so on) that 'negate' that
+# L4 rating." The level gate holds Ukraine at L4 unless this helper finds such
+# a headline, unhedged, in this tracker's own fetched articles (never social
+# posts) from the last 72 hours, carried by 2+ different outlets.
+_WAR_FLOOR_NEGATORS = re.compile(
+    r'peace (?:agreement|deal|treaty|accord)s? (?:is |was |has been |have been )?signed|'
+    r'sign(?:s|ed)? (?:a |the )?peace (?:agreement|deal|treaty|accord)|'
+    r'(?:ceasefire|cease-fire|truce)s? (?:is |was |has been )?'
+    r'(?:declared|agreed|in effect|takes effect|took effect|comes into force|came into force|'
+    r'begins|began|announced|signed|holds|holding)|'
+    r'(?:declare|declares|declared|agree|agrees|agreed|announce|announces|announced|sign|signs|signed)'
+    r'(?: to)? (?:a |an )?(?:full |complete |immediate |general |nationwide )?(?:ceasefire|cease-fire|truce)|'
+    r'armistice|'
+    r'hostilities (?:end|ended|have ended|cease|ceased|halt|halted)|end of hostilities|'
+    r'\bwar (?:is over|ends|ended|has ended)',
+    re.IGNORECASE)
+_WAR_FLOOR_HEDGES = re.compile(
+    r'\bcould\b|\bmay\b|\bmight\b|\bwould\b|propos|talks on|calls? for|\bplan|\bhope|\bweigh|'
+    r'reject|violat|possible|\bdraft|\bnears?\b|close to|collaps|\bbreak|\bbroke|\bno ceasefire|\?',
+    re.IGNORECASE)
+_WAR_FLOOR_THEATRE = re.compile(r'ukrain|russia|kyiv|kiev|moscow|kremlin|zelensk|putin', re.IGNORECASE)
+
+
+def _war_floor_lift(articles, now=None):
+    """(lifted, reason). lifted is True only when 2+ different outlets carried
+    an unhedged peace-signed / ceasefire-declared / armistice / hostilities-
+    ended headline about this war in the last 72 hours. Fails closed."""
+    try:
+        import banner_gate
+        hits = []
+        for a in articles or []:
+            if not isinstance(a, dict) or banner_gate.is_social(a):
+                continue
+            title = ' '.join(str(a.get('title') or '').split())
+            if (_WAR_FLOOR_NEGATORS.search(title) and _WAR_FLOOR_THEATRE.search(title)
+                    and not _WAR_FLOOR_HEDGES.search(title)):
+                hits.append(a)
+        if not hits:
+            return False, ''
+        sup = banner_gate.support(hits, hours=72, min_outlets=2, now=now)
+        outlets = [o for o in sup.get('outlets') or [] if o and o != 'unknown']
+        if len(outlets) >= 2:
+            return True, ('"%s" -- reported by %s in the last 72 hours'
+                          % (sup.get('lead_title', ''), ', '.join(outlets[:5])))
+        return False, ''
+    except Exception as e:
+        print(f'[Ukraine Rhetoric] war-floor lift check failed closed: {str(e)[:80]}')
+        return False, ''
+
+
 def _write_cross_theater_fingerprints(fingerprints):
     for key, val in (fingerprints or {}).items():
         try:
@@ -1083,6 +1136,8 @@ def _write_canonical_spoke_fingerprint(result):
     _rp = result.get('russia_pressure') or {}
     if isinstance(_rp.get('level'), int):
         level = max(4, _rp['level'])              # v1.2.0: evidence-based, floor L4
+    if isinstance(result.get('theatre_level'), int):
+        level = result['theatre_level']           # Dec 23 2026: the gated level (floor L4 unless lifted)
     green = result.get('green_lines') or {}
     fingerprint = {
         'ts':          datetime.now(timezone.utc).isoformat(),
@@ -1439,6 +1494,40 @@ def run_ukraine_rhetoric_scan(force=False):
         'composite_modifier': interpretation.get('composite_modifier', 0),
         'interpreter_version': interpretation.get('interpreter_version'),
     }
+
+    # Dec 23 2026: numeric platform level (L0-L6) and the shared level rule
+    # (level_gate.py), before the cache and fingerprint writes. Word -> number
+    # uses this tracker's own _SPOKE_LEVEL_BY_ALERT (elevated 4, high 4,
+    # critical 5); russia_pressure.level wins when higher. War floor L4 holds
+    # unless _war_floor_lift() finds a corroborated peace/ceasefire headline.
+    # The word then follows the gated number.
+    _rp_lv = (result.get('russia_pressure') or {}).get('level')
+    result['theatre_level'] = max(_SPOKE_LEVEL_BY_ALERT.get(result['alert_level'], 4),
+                                  _rp_lv if isinstance(_rp_lv, int) and not isinstance(_rp_lv, bool) else 0)
+    try:
+        import level_gate
+        result['theatre_label'] = level_gate.PLATFORM_LADDER[min(6, result['theatre_level'])][0]
+        _platform = {k: {'label': v[0]} for k, v in level_gate.PLATFORM_LADDER.items()}
+        _lifted, _lift_reason = _war_floor_lift(articles)
+        result = level_gate.apply(
+            result, 'ukraine', ladder=_platform,
+            floor=4, floor_reason='Russia is waging a hot war on Ukrainian territory, with strikes reported daily',
+            floor_lifted=_lifted, floor_lift_reason=_lift_reason)
+        # level_gate 1.1.0 records a floor-held L5->L4 in level_gate.level but
+        # leaves theatre_level at 5; take the gate's decided level.
+        if isinstance((result.get('level_gate') or {}).get('level'), int):
+            result['theatre_level'] = result['level_gate']['level']
+        _lv = int(result['theatre_level'])
+        if _lv != _SPOKE_LEVEL_BY_ALERT.get(result['alert_level']):
+            # Ukraine's own words start at the war floor (L4); held from
+            # critical to L4 reads 'high'. Below L4 (only after a lifted
+            # floor) use the platform's generic words.
+            result['alert_level'] = ('critical' if _lv >= 5 else
+                                     'high' if _lv == 4
+                                     else 'high' if _lv == 3 else 'elevated' if _lv == 2 else 'normal')
+        alert = result['alert_level']
+    except Exception as _lg_err:
+        print(f'[Ukraine Rhetoric] level gate skipped: {str(_lg_err)[:80]}')
 
     _redis_set(REDIS_KEY_LATEST, result)
     _write_canonical_spoke_fingerprint(result)   # Rim Emission Pass -- feed the Russia wheel

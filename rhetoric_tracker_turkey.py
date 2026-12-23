@@ -1672,7 +1672,7 @@ def run_turkey_rhetoric_scan(force=False):
     _write_cross_theater_fingerprints(
         interpretation.get('cross_theater_fingerprints') or {}
     )
-    _write_crosstheater_dict_entry(score, alert, interpretation, projection)
+    # (crosstheater dict entry now written after the level gate, below)
 
     elapsed = round(time.time() - started, 1)
     result = {
@@ -1734,6 +1734,28 @@ def run_turkey_rhetoric_scan(force=False):
         'interpreter_version': interpretation.get('interpreter_version'),
         'disclaimer':        interpretation.get('disclaimer'),
     }
+
+    # Dec 23 2026: numeric platform level (L0-L6) and the shared level rule
+    # (level_gate.py), before the cache write and the ME crosstheater dict
+    # entry (which publishes level from the alert word). Word -> number is the
+    # same map that entry uses (normal 1, elevated 2, high 3, critical 4). If
+    # the gate holds the level, the word follows it. alert_level_raw keeps the
+    # pre-cap volume word, as before.
+    try:
+        result['theatre_level'] = _ALERT_ORDER.index(result['alert_level']) + 1
+        import level_gate
+        result['theatre_label'] = level_gate.PLATFORM_LADDER[result['theatre_level']][0]
+        _platform = {k: {'label': v[0]} for k, v in level_gate.PLATFORM_LADDER.items()}
+        result = level_gate.apply(result, 'turkey', ladder=_platform)
+        _lv = int(result['theatre_level'])
+        if _lv != _ALERT_ORDER.index(result['alert_level']) + 1:
+            result['alert_level'] = _ALERT_ORDER[max(0, min(3, _lv - 1))]
+            result['alert_cap_note'] = ((result.get('alert_cap_note') or '') + ' '
+                                        + (result.get('level_gate') or {}).get('basis', '')).strip()
+        alert = result['alert_level']
+    except Exception as _lg_err:
+        print(f'[Turkey Rhetoric] level gate skipped: {str(_lg_err)[:80]}')
+    _write_crosstheater_dict_entry(score, alert, interpretation, projection)
 
     _redis_set(REDIS_KEY_LATEST, result)
     _redis_lpush_trim(REDIS_KEY_HISTORY, {
