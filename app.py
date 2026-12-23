@@ -1653,7 +1653,7 @@ TARGET_KEYWORDS = {
         'keywords': [
             'Estonia', 'Tallinn', 'Estonian', 'Narva',
             'Estonia airspace', 'Estonia Russia', 'Estlink', 'Estonia drone',
-            'Alar Karis', 'Kristen Michal', 'Riigikogu', 'Tartu', 'Estonian airspace',
+            'Riigikogu', 'Tartu', 'Estonian airspace',
             'Estonia border', 'Estonia NATO', 'Estonia sabotage', 'Gulf of Finland',
             'Balticconnector', 'Estonia GPS jamming', 'Auvere',
             # Estonian
