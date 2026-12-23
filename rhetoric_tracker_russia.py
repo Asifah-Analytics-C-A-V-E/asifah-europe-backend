@@ -2482,7 +2482,7 @@ def _write_crosstheater_fingerprint(actor_results, vectors, regime_signals=None)
     print(f"[Russia Rhetoric] Cross-theater fingerprint written")
 
 
-def _write_canonical_spoke_fingerprint(actor_results, vectors, regime_signals=None):
+def _write_canonical_spoke_fingerprint(actor_results, vectors, regime_signals=None, gated_level=None):
     """
     v2.0 (Jul 2026) -- Canonical per-country spoke emission.
 
@@ -2505,6 +2505,8 @@ def _write_canonical_spoke_fingerprint(actor_results, vectors, regime_signals=No
     arc_level, _ = vectors.get('arctic',     (0, None))
     hyb_level, _ = vectors.get('hybrid',     (0, None))
     theatre_level = max(nuc_level, gnd_level, flk_level, arc_level, hyb_level)
+    if gated_level is not None:   # Dec 23 2026: never above the level_gate level
+        theatre_level = min(theatre_level, int(gated_level))
 
     iran_axis_level = _al('russia_iran_axis')
 
@@ -2816,6 +2818,19 @@ def run_russia_rhetoric_scan(force=False):
             print(f"[Russia Rhetoric] build_top_signals error: {str(e)[:120]}")
             result['top_signals'] = []
 
+        # Dec 23 2026: shared level rule (level_gate.py) has the last word on
+        # the theatre level, before anything is cached or written for other
+        # trackers. Hungary's levels are borrowed reads, so they are set aside
+        # while the gate counts threads.
+        try:
+            import level_gate
+            _borrowed = {k: result.pop(k) for k in list(result) if k.startswith('hungary_')}
+            result = level_gate.apply(result, 'russia', ladder=ESCALATION_LEVELS)
+            result.update(_borrowed)
+            _theatre_level = result.get('theatre_level', _theatre_level)
+        except Exception as _lg_err:
+            print(f"[Russia Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
         # Write to Redis
         _redis_set(RHETORIC_CACHE_KEY, result)
         _redis_lpush_trim(HISTORY_KEY, {
@@ -2833,7 +2848,8 @@ def run_russia_rhetoric_scan(force=False):
         _write_crosstheater_fingerprint(actor_results, vectors,
                                          regime_signals=regime_signals)
         _write_canonical_spoke_fingerprint(actor_results, vectors,
-                                            regime_signals=regime_signals)
+                                            regime_signals=regime_signals,
+                                            gated_level=_theatre_level)
 
         print(f"[Russia Rhetoric] Scan complete: score={theatre_score}, "
               f"nuc=L{nuc_level}, gnd=L{gnd_level}, nato=L{nat_level}, "

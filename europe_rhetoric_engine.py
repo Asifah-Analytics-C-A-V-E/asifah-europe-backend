@@ -731,6 +731,19 @@ class CountryRhetoricTracker:
             'version': self.version, 'engine_version': __version__,
             'facts_as_of': self.c.get('facts_as_of', ''),
         }
+        # Dec 23 2026: shared level rule (level_gate.py) has the last word on
+        # the theatre level, before the result is cached.
+        try:
+            import level_gate
+            result = level_gate.apply(result, self.slug,
+                                      ladder={k: {'label': v} for k, v in WHA_LABEL.items()},
+                                      level_keys=('theatre_level',))
+            if (result.get('level_gate') or {}).get('held'):
+                theatre_level = result['theatre_level']
+                theatre_sig.update({'priority': PRIORITY_BY_LEVEL.get(theatre_level, 2),
+                                    'level': theatre_level, 'level_name': LEVEL_NAMES[theatre_level]})
+        except Exception as _lg_err:
+            self.log('level gate skipped: %s' % str(_lg_err)[:80])
         redis_set(self.cache_key, result, CACHE_TTL_HOURS)
         if kept:
             redis_set(self.lastgood_key, result, LASTGOOD_TTL_HOURS)

@@ -634,6 +634,13 @@ def _normalize_tracker_data(theatre, raw_data):
             # coefficient on other pressure, not pressure itself.
             peak = _peak_signal_level(_vl)
 
+    # Dec 23 2026 level rule: when the tracker's level went through the
+    # shared level gate, the peak cannot lift the theatre above what the gate
+    # allowed (a single hot vector is one thread, which tops out at L2).
+    _lg = raw_data.get('level_gate')
+    if isinstance(_lg, dict) and isinstance(_lg.get('level'), int):
+        peak = min(peak, max(_lg['level'], threat))
+
     _lifted_by_peak = peak > threat
     if _lifted_by_peak:
         threat = peak

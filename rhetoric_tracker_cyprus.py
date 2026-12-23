@@ -793,6 +793,15 @@ def run_cyprus_rhetoric_scan(days=5):
             result['top_signals'] = []
 
     print(f'[Cyprus Rhetoric] Scan complete in {elapsed}s | Theatre L{composite["theatre_level"]} ({composite["theatre_score"]}/100) | {composite["convergence_signal"] or "No convergence signal"}')
+
+    # Dec 23 2026: shared level rule (level_gate.py) has the last word on the
+    # theatre level, before anything is cached or written for other trackers.
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'cyprus', ladder=ESCALATION_LEVELS)
+        result['is_sovereignty_crisis'] = result.get('theatre_level', 0) >= 3
+    except Exception as _lg_err:
+        print(f'[Cyprus Rhetoric] level gate skipped: {str(_lg_err)[:80]}')
     return result
 
 

@@ -815,6 +815,14 @@ def run_azerbaijan_rhetoric_scan(days=5):
           f'Theatre L{composite["theatre_level"]} ({composite["theatre_score"]}/100) | '
           f'contested={composite["contested_node_score"]}/4 | '
           f'{composite["convergence_signal"] or "No convergence signal"}')
+
+    # Dec 23 2026: shared level rule (level_gate.py) has the last word on the
+    # theatre level, before anything is cached or written for other trackers.
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'azerbaijan', ladder=ESCALATION_LEVELS)
+    except Exception as _lg_err:
+        print(f'[Azerbaijan Rhetoric] level gate skipped: {str(_lg_err)[:80]}')
     return result
 
 
