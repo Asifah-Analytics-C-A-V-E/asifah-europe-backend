@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 
 import requests
 
-VERSION = '1.0.1'   # Dec 23 2026: Romanian adjective forms (rusesc, ruseasca)
+VERSION = '1.0.2'   # Dec 23 2026: Finnish drone/missile words (drooni, lennokki, ohjus); (1.0.1) Romanian adjective forms
 SPOKE_TTL = 30 * 3600            # scans run every ~12h; 30h survives one missed cycle
 VOLUME_FOR_L2 = 5                # items naming Russia + country before volume reads L2
 FRONT_CAP = 4
@@ -54,7 +54,7 @@ RUSSIA_RX = re.compile(
 
 THREADS = {
     'kinetic': re.compile(
-        r'\b(drones?|dron\w*|дрон\w*|беспилотн\w*|bezpilot\w*|missiles?|rakiet\w*|ракет\w*|'
+        r'\b(drones?|dron\w*|droon\w*|lennok\w*|ohjus\w*|дрон\w*|беспилотн\w*|bezpilot\w*|missiles?|rakiet\w*|ракет\w*|'
         r'kh-?101|shahed|geran\w*|airspace|przestrze\w* powietrzn\w*|spa[tţț]iul aerian|'
         r'incursion\w*|shot down|zestrzel\w*|scrambl\w*|fighter jets?|balloons?|balon\w*)', re.I),
     'sabotage': re.compile(
