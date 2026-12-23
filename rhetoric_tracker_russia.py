@@ -2566,6 +2566,10 @@ SPOKE_READ_KEYS = {
     'libya':      'crosstheater:libya:fingerprint',     # expeditionary client (Africa Corps east), dual-wheel w/ Turkey (Jul 17 2026)
     'venezuela':  'crosstheater:venezuela:fingerprint', # inbound-target, dual-meddle (Jul 2026)
     'iran':       'crosstheater:iran:fingerprint',      # aligned partner (Jul 2026)
+    # Dec 23 2026: the eastern front. Both trackers already wrote canonical
+    # fingerprints; the hub simply never read them.
+    'poland':     'crosstheater:poland:fingerprint',    # inbound target, gated level (Poland v1.3.0)
+    'moldova':    'crosstheater:moldova:fingerprint',   # inbound target (Transnistria, energy, interference)
 }
 
 def _read_spoke_fingerprints():

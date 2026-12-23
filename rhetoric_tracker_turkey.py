@@ -97,6 +97,7 @@ import os
 import json
 import time
 import threading
+import re
 import requests
 import feedparser
 from datetime import datetime, timezone
@@ -151,7 +152,7 @@ REDIS_KEY_LATEST     = 'rhetoric:turkey:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:turkey:history'
 REFRESH_INTERVAL_SEC = 6 * 3600
 
-TRACKER_VERSION = '1.7.0'   # Dec 19 2026: Kurdish-language sources (GDELT Kurmanji + Sorani; Rudaw and Kurdistan24 via Google News; Turkish-language Kurdish-file query) | 1.6.0 Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
+TRACKER_VERSION = '1.8.0'   # Dec 23 2026: Black Sea & Straits lane (ship strikes, shadow fleet, Montreux; EN/TR queries; black_sea block on the payload, not scored) | 1.7.0 Dec 19 2026: Kurdish-language sources (GDELT Kurmanji + Sorani; Rudaw and Kurdistan24 via Google News; Turkish-language Kurdish-file query) | 1.6.0 Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Turkey/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -426,6 +427,33 @@ ACTORS = {
             'turkey gazprom', 'putin ankara', 'lavrov turkey',
         ],
     },
+    # v1.8.0 Dec 23 2026: the Black Sea and the Straits. Russia's strikes on
+    # merchant ships (Turkish-owned among them), Ukraine's strikes on the shadow
+    # fleet off Turkey, and Ankara's Montreux gatekeeping. A LANE the page reads,
+    # weighted 0 in the theatre score so Turkey's score series stays comparable.
+    'black_sea_straits': {
+        'name': 'Black Sea & the Straits',
+        'flag': '\U0001f30a',
+        'icon': '\u2693',
+        'color': '#0e7490',
+        'role': 'Ship strikes, shadow-fleet tankers, Bosphorus and Montreux',
+        'description': (
+            'Russia and Ukraine are fighting over Black Sea shipping: drones and '
+            'missiles hitting merchant ships (some Turkish-owned) and tankers off '
+            'Turkey\'s coast. Turkey controls the Bosphorus under the Montreux '
+            'Convention, so every strike puts Ankara between the two.'
+        ),
+        'keywords': [
+            'black sea shipping', 'black sea ship', 'black sea vessel', 'black sea tanker',
+            'merchant ship black sea', 'cargo ship black sea', 'turkish-owned vessel',
+            'turkish-owned ship', 'turkish ship struck', 'shadow fleet', 'sea drone',
+            'naval drone', 'tanker struck', 'tanker attack', 'grain corridor',
+            'bosphorus', 'dardanelles', 'montreux', 'turkish straits', 'kerch',
+            'karadeniz', 'bogazlar', 'bo\u011fazlar', 'gemi saldir', 'tanker saldir',
+            '\u0447\u0435\u0440\u043d\u043e\u0435 \u043c\u043e\u0440\u0435',
+            '\u0431\u043e\u0441\u0444\u043e\u0440',
+        ],
+    },
 }
 
 # ============================================================
@@ -443,6 +471,9 @@ GDELT_QUERIES = [
     {'query': 'Turtsiya Erdogan',         'language': 'rus'},
     {'query': 'Erdogan Israil',           'language': 'tur'},
     {'query': 'Mavi Vatan',               'language': 'tur'},
+    # v1.8.0 Dec 23 2026: Black Sea & the Straits (one query per language)
+    {'query': 'Black Sea (shipping OR tanker OR vessel) Turkey', 'language': 'eng'},
+    {'query': 'Karadeniz (gemi OR tanker) saldiri',             'language': 'tur'},
     {'query': 'اردوغان لبنان', 'language': 'ara'},   # Erdogan Lebanon
     {'query': 'اردوغان سوريا', 'language': 'ara'},   # Erdogan Syria
     {'query': 'تركيا اسرائيل', 'language': 'ara'},   # Turkey Israel
@@ -471,6 +502,8 @@ GNEWS_QUERIES = [
     ('DEM Parti Öcalan İmralı süreç', 'tr'),
     ('site:rudaw.net Turkey PKK', 'en'),
     ('site:kurdistan24.net Turkey PKK', 'en'),
+    # v1.8.0 Dec 23 2026: Black Sea & the Straits
+    ('Black Sea shipping Bosphorus Russia Ukraine', 'en'),
 ]
 
 # Topic gate: NewsAPI/Brave noise filter -- an article must touch Turkey
@@ -1042,6 +1075,7 @@ def _compute_theatre_score(by_actor, articles):
         'israel_on_turkey':      1.00,
         'nato_western_track':    0.80,
         'east_alignment_track':  0.95,
+        'black_sea_straits':     0.0,    # v1.8.0: read, not scored (keeps the series comparable)
     }
     score = BASELINE
     for actor_key, articles_list in by_actor.items():
@@ -1504,6 +1538,34 @@ def _write_lebanon_spoke(interpretation):
 # MAIN SCAN
 # ============================================================
 
+_BLACK_SEA_RX = re.compile(
+    r'\b(black sea|bosphorus|bosporus|dardanelles|montreux|turkish straits|karadeniz|'
+    r'bo\u011faz\w*|bogaz\w*|kerch|\u0447\u0435\u0440\u043d\w* \u043c\u043e\u0440\w*|'
+    r'\u0431\u043e\u0441\u0444\u043e\u0440\w*)', re.I)
+
+
+def _black_sea_block(articles, telegram_messages, bluesky_signals):
+    """v1.8.0: what the Black Sea lane says this cycle -- Russia-naming items only.
+
+    Reuses the Russia-front reader so 'live' means the same thing it does on
+    the Poland and Belarus spokes (2+ distinct outlets per thread). Surface
+    only: no score, no level."""
+    try:
+        from russia_front_spokes import read_front, pick_headline
+    except ImportError:
+        return {'available': False}
+    pool = list(articles or []) + list(telegram_messages or []) + list(bluesky_signals or [])
+    ev = read_front(pool, _BLACK_SEA_RX)
+    return {
+        'available': True,
+        'items': ev['count'],
+        'live_threads': ev['live'],
+        'top_signal': pick_headline(ev, 'Black Sea', _BLACK_SEA_RX),
+        'why': ('Turkey controls the Bosphorus, so Russian and Ukrainian strikes on Black Sea '
+                'shipping test whether Ankara stays a neutral gatekeeper.'),
+    }
+
+
 def run_turkey_rhetoric_scan(force=False):
     if force and time.time() - _last_force['ts'] < FORCE_MIN_INTERVAL:
         force = False          # rate limit: serve the cache instead of a new scan
@@ -1631,6 +1693,7 @@ def run_turkey_rhetoric_scan(force=False):
         'spoke_reads':       spoke_reads_from_hub(hub),
         'kurdish_track':     interpretation.get('kurdish_track'),
         'deconfliction_track': interpretation.get('deconfliction_track'),
+        'black_sea':         _black_sea_block(articles, telegram_messages, bluesky_signals),  # v1.8.0
         # Absence-honest sensing record. any_sensed=False means nothing
         # answered, and theatre_score is then the baseline floor.
         'sensing':           sensing,

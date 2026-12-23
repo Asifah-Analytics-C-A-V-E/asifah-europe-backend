@@ -39,7 +39,22 @@ WHAT IT READS (all server-side, all absence-honest)
 
 WHAT IT WRITES
   - rhetoric:poland:latest / :history
+  - spoke:russia:poland              (v1.3.0, node_class: inbound_target, 30h TTL)
   - crosstheater:poland:fingerprint  (node_class: inbound_target)
+
+v1.3.0 (Dec 23 2026) -- POLAND JOINS THE RUSSIA WHEEL
+  Poland wrote only a hub-agnostic fingerprint with no Russia marker, so
+  spoke_wheel_reader never put it on the Russia wheel and the GPI never saw
+  it. Its `level` was also the 0-100 theatre score, which the reader clamps
+  to 5: any busy week would have shown L5 on volume alone. Now:
+    * spoke:russia:poland is written every scan by russia_front_spokes, with
+      the house gate (volume tops out at L2; L3 needs drones/missiles on 2+
+      outlets or two converging threads; cap L4), a sourced top_signal and a
+      reader-facing `why`.
+    * the fingerprint carries hub='russia' and the gated level, not the score.
+    * new actor `airspace_strikes` and three GDELT queries for drones,
+      missiles and Suwalki/Kaliningrad -- the tracker never read them, though
+      three Kh-101 missiles came down in Poland on Nov 20 2026.
   - tempo:poland:counts:{date}       (attack / attribution / amplification)
 
 v1.1.0 (Oct 4 2026) -- SOURCE DISCIPLINE PASS
@@ -76,7 +91,7 @@ import feedparser
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-TRACKER_VERSION = '1.2.0'   # Nov 3 2026: co-occurrence matcher + thin-read honesty (interpreter v1.1.0)
+TRACKER_VERSION = '1.3.0'   # Dec 23 2026: joins the Russia wheel (spoke:russia:poland, gated level) + drones/missiles actor | 1.2.0 Nov 3 2026: co-occurrence matcher + thin-read honesty
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Poland/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -203,6 +218,10 @@ GDELT_QUERIES = [
     ('Polska sabota\u017c Rosja',         'pol'),
     ('Polska Ukraina napi\u0119cia',      'pol'),
     ('Rosja dywersja Polska',             'pol'),
+    # v1.3.0: the kinetic edge (one OR-query per language keeps the GDELT load small)
+    ('(drone OR missile) Poland airspace Russia',          'eng'),
+    ('(Suwalki OR Kaliningrad) Poland Russia',             'eng'),
+    ('(dron OR rakieta) Polska przestrze\u0144 powietrzna', 'pol'),
 ]
 
 REDDIT_SUBREDDITS = ['poland', 'europe', 'CredibleDefense', 'geopolitics', 'ukraine']
@@ -281,6 +300,22 @@ ACTORS = {
             'ukrainian refugees poland', 'refugee benefits poland', 'zelensky poland',
             'polish ukrainian tensions', 'exhumation ukraine poland',
             'wo\u0142y\u0144',
+        ],
+    },
+    # v1.3.0 Dec 23 2026: the kinetic edge of the campaign. Missiles and drones
+    # straying (or sent) into Polish airspace, and the Suwalki / Kaliningrad /
+    # Baltic flank. The tracker had no word for any of it.
+    'airspace_strikes': {
+        'name': 'Drones, Missiles & the Baltic Flank', 'flag': '\U0001f1f7\U0001f1fa', 'icon': '\U0001f6e9\ufe0f',
+        'color': '#dc2626', 'weight': 1.2,
+        'role': 'Russian drones and missiles in Polish airspace, jets scrambled, Suwalki and Kaliningrad pressure.',
+        'keywords': [
+            'drone poland', 'drones poland', 'polish airspace', 'airspace violation',
+            'drone incursion', 'missile poland', 'kh-101', 'shahed', 'geran',
+            'jets scrambled', 'scrambled jets', 'shot down over poland', 'fell in poland',
+            'suwalki', 'suwa\u0142ki', 'kaliningrad', 'baltic flank',
+            'naruszenie przestrzeni powietrznej', 'przestrze\u0144 powietrzn', 'dron', 'rakieta',
+            'zestrzelenie', 'obwód kaliningradzki',
         ],
     },
     'nato_anchor': {
@@ -368,6 +403,42 @@ _UA = {'User-Agent': TRACKER_USER_AGENT}
 
 _POLAND_GATE = re.compile(
     r'\b(poland|polish|warsaw|polska|polski|rzeszow|nawrocki|tusk|wroclaw|krakow)\b', re.I)
+
+# v1.3.0: the Russia-wheel spoke reads Polish inflections too (Polsce, Polską...)
+_POLAND_SPOKE_RX = re.compile(
+    r'\b(poland|polish|warsaw|warszaw\w*|polsk\w*|polsc\w*|rzesz[o\u00f3]w\w*|nawrocki|tusk|'
+    r'\u043f\u043e\u043b\u044c\u0448\w*)', re.I)
+
+try:
+    from russia_front_spokes import build_spoke as _build_front_spoke, write_spoke as _write_front_spoke
+    FRONT_SPOKES = True
+except ImportError:
+    FRONT_SPOKES = False
+    print('[Poland Rhetoric] russia_front_spokes unavailable -- Russia spoke not written')
+
+_POLAND_RELATIONSHIP = ('Inbound target: Russia is not trying to win Poland over, it is trying to '
+                        'make Poland\'s role as Ukraine\'s supply hub too costly to keep.')
+_POLAND_WHY = ('Poland is the main route for aid to Ukraine, so Russian sabotage, drones and '
+               'missiles over the border, and pressure through Belarus aim to wear down its support.')
+
+
+def _write_russia_spoke(result, articles, telegram, bluesky):
+    """v1.3.0: spoke:russia:poland with the gated level. Returns the spoke or {}."""
+    if not FRONT_SPOKES:
+        return {}
+    try:
+        casualty = result.get('casualty_tripwire') or {}
+        spoke = _build_front_spoke(
+            'poland', 'Poland', list(articles or []) + list(telegram or []) + list(bluesky or []),
+            _POLAND_SPOKE_RX, 'inbound_target', _POLAND_RELATIONSHIP, _POLAND_WHY,
+            black_swan=bool(casualty.get('black_swan')),
+            thin_read=not result.get('any_source_sensed', True),
+            source='rhetoric_tracker_poland', version=TRACKER_VERSION)
+        _write_front_spoke(spoke)
+        return spoke
+    except Exception as e:
+        print(f'[Poland Rhetoric] Russia spoke error: {str(e)[:110]}')
+        return {}
 
 
 def _fetch_rss(url, source, weight=0.85, max_items=20):
@@ -638,9 +709,15 @@ def _write_crosstheater_fingerprint(result, interp):
         fingerprint = {
             'ts':         datetime.now(timezone.utc).isoformat(),
             'theatre':    'poland',
+            'hub':        'russia',      # v1.3.0: names its wheel (was inferable from nothing)
             'node_class': 'inbound_target',
-            'level':      result.get('theatre_score', 0),
+            # v1.3.0: the GATED spoke level (0-4). Was theatre_score (0-100),
+            # which spoke_wheel_reader clamps to 5 -- L5 on volume alone.
+            'level':      int((result.get('russia_spoke') or {}).get('level') or 0),
+            'score':      result.get('theatre_score', 0),
             'alert':      result.get('alert_level', 'normal'),
+            'top_signal': (result.get('russia_spoke') or {}).get('top_signal', ''),
+            'why':        (result.get('russia_spoke') or {}).get('why', ''),
 
             # The instrument
             'consensus_integrity': consensus.get('integrity'),
@@ -877,6 +954,9 @@ def run_poland_rhetoric_scan(force=False):
                        'action.'),
     }
 
+    # v1.3.0: Russia-wheel spoke first, so the payload and fingerprint carry it
+    result['russia_spoke'] = _write_russia_spoke(result, articles, telegram, bluesky)
+
     _redis_set(REDIS_KEY_LATEST, result)
     _write_crosstheater_fingerprint(result, interp)
     _redis_lpush_trim(REDIS_KEY_HISTORY, {
@@ -963,6 +1043,8 @@ def register_poland_rhetoric_endpoints(app):
             'consensus_state': c.get('state'),
             'casualty_tripwire': (d.get('casualty_tripwire') or {}).get('state'),
             'top_signals': (d.get('top_signals') or [])[:3],
+            'russia_spoke': {k: (d.get('russia_spoke') or {}).get(k)
+                             for k in ('level', 'basis', 'top_signal', 'why', 'live_threads')},
             'cached_at': d.get('cached_at'),
         })
 

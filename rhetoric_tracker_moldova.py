@@ -107,7 +107,7 @@ SPOKE_KEY_CANONICAL = 'crosstheater:moldova:fingerprint'
 SCAN_LOCK_KEY       = 'lock:rhetoric:moldova:scan'
 REFRESH_INTERVAL_SEC = 6 * 3600
 
-TRACKER_VERSION = '1.2.0'
+TRACKER_VERSION = '1.3.0'   # Dec 23 2026: Transnistria's new leader (Neagu, sworn in Dec 18) + reader-facing why on the Russia spoke
 SPOKE_TTL = 30 * 3600
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Moldova/{TRACKER_VERSION} '
@@ -215,6 +215,11 @@ ACTORS = {
             '\u043f\u0440\u0438\u0434\u043d\u0435\u0441\u0442\u0440\u043e\u0432\u044c\u0435',
             '\u0442\u0438\u0440\u0430\u0441\u043f\u043e\u043b\u044c',
             '\u043a\u043e\u0431\u0430\u0441\u043d\u0430',
+            # v1.3.0 Dec 23 2026: Vitali Neagu won the Dec 13 vote (Chisinau does
+            # not recognise it) and was sworn in Dec 18, replacing Krasnoselsky.
+            'neagu', 'vitali neagu', 'vitaly neagu', 'transnistrian leader',
+            'transnistrian president', '5+2', 'tryapitsyn',
+            '\u043d\u044f\u0433\u0443',
         ],
     },
     'gagauzia': {
@@ -391,6 +396,15 @@ try:
 except ImportError:
     TELEGRAM_AVAILABLE = False
     print('[Moldova Tracker] Telegram signals unavailable')
+
+# v1.3.0 Dec 23 2026: Bluesky, gated to Moldova topics (the accounts are broad:
+# EUvsDisinfo and RFI Romania post on all of Europe).
+try:
+    from bluesky_signals_europe import fetch_bluesky_for_target
+    BLUESKY_AVAILABLE = True
+except ImportError:
+    BLUESKY_AVAILABLE = False
+    print('[Moldova Tracker] Bluesky signals unavailable')
 
 
 # ============================================================
@@ -964,6 +978,10 @@ def _write_canonical_spoke_fingerprint(result, fingerprints):
             'relationship': ('Capture from within: Transnistria garrison and Cobasna depot, energy, '
                              'interference networks, Gagauzia -- and now drones crossing from the Odesa strikes.'),
             'lever': _rp.get('lever'), 'top_signal': _rp.get('top_signal', ''),
+            # v1.3.0: reader-facing line for the wheel panel (was falling back to `relationship`)
+            'why': ('Russia keeps about 1,500 troops and a large ammunition depot in breakaway '
+                    'Transnistria, next to Ukraine\'s Odesa region, and uses gas and political '
+                    'networks to pull Moldova back from the EU.'),
             'capture_vs_anchor': (result.get('capture_vs_anchor') or {}).get('tilt'),
             'source': 'rhetoric_tracker_moldova', 'version': TRACKER_VERSION,
         }, SPOKE_TTL)
@@ -1017,6 +1035,16 @@ def run_moldova_rhetoric_scan(force=False):
         except Exception as e:
             print(f'[Moldova Tracker] Telegram fetch error: {str(e)[:120]}')
     sensing['telegram'] = {'messages': len(telegram_messages)}
+    bluesky_signals = []
+    if BLUESKY_AVAILABLE:
+        try:
+            raw = fetch_bluesky_for_target('moldova') or []
+            bluesky_signals = [b for b in raw
+                               if _topical('%s %s' % (b.get('title', ''), b.get('description', '')))]
+            print(f'[Moldova Tracker] Bluesky: {len(bluesky_signals)} on-topic of {len(raw)} posts')
+        except Exception as e:
+            print(f'[Moldova Tracker] Bluesky fetch error: {str(e)[:120]}')
+    sensing['bluesky'] = {'posts': len(bluesky_signals)}
     commodity_data = _read_commodity()
 
     by_actor = _classify_articles(articles)
@@ -1035,7 +1063,7 @@ def run_moldova_rhetoric_scan(force=False):
 
     articles_en = [a for a in articles if a.get('language', 'eng') in ('eng', None)]
     # Telegram joins the classification pass (RU-first, where Gagauzia/Shor stories break)
-    for _k, _arts in _classify_articles(telegram_messages).items():
+    for _k, _arts in _classify_articles(telegram_messages + bluesky_signals).items():
         by_actor[_k].extend(_arts)
         actor_summaries[_k]['article_count'] += len(_arts)
     articles_ru = [a for a in articles if a.get('language') == 'rus']
@@ -1047,6 +1075,7 @@ def run_moldova_rhetoric_scan(force=False):
         'articles_ro':     articles_ro,
         'reddit_signals':  reddit_signals,
         'telegram_messages': telegram_messages,
+        'bluesky_signals': bluesky_signals,
         'sensing':         sensing,
         'by_actor':        by_actor,
         'actor_summaries': actor_summaries,
@@ -1110,6 +1139,7 @@ def run_moldova_rhetoric_scan(force=False):
         'russia_pressure':   interpretation.get('russia_pressure'),
         'airspace_watch':    interpretation.get('airspace_watch'),
         'telegram_count':    len(telegram_messages),
+        'bluesky_count':     len(bluesky_signals),
         # Absence-honest sensing record. any_sensed=False means nothing
         # answered, and theatre_score is then the baseline floor.
         'sensing':           sensing,

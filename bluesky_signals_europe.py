@@ -92,6 +92,8 @@ BLUESKY_TIMEOUT = 8
 #
 # STILL ALIVE (do not remove):
 #   donaldtusk.bsky.social, notesfrompoland.bsky.social
+#   (Dec 23 2026: euvsdisinfo is back as euvsdisinfo.eu, a domain handle, and
+#   five Russia-front accounts were added after a live check -- see roster.)
 #   (Dec 23 2026: the three US-govt handles once listed here resolve but
 #   have not posted since Oct 2025 -- removed, see roster note.)
 #
@@ -116,6 +118,23 @@ BLUESKY_ACCOUNTS_EUROPE = [
         'Notes from Poland — English-language Polish analysis'),
     ('donaldtusk.bsky.social',        1.1, ['poland', 'russia', 'ukraine'],
         'Donald Tusk (PM) — names Russia publicly; attribution = resilience'),
+
+    # ── Russia front (Dec 23 2026 refresh) — each checked on the public AppView
+    #    the same day: handle resolves AND it posted recently. Checked and NOT
+    #    added (silent): mfaestonia (May 2025), latvianmfa (Mar 2026, says it
+    #    moved), mfaromania (Jun 2025), mszrp (Polish-language MFA, May 2026 bar
+    #    one quote), radek-sikorski (Aug 2025), errnews (inactive since Aug 2025),
+    #    moldovamatters.md (Apr 2025), belarusfiles (Jul 2025).
+    ('euvsdisinfo.eu',                1.0, ['poland', 'belarus', 'ukraine', 'moldova', 'hungary'],
+        'EUvsDisinfo (EEAS) — Russian disinformation cases; posts daily (moved off euvsdisinfo.bsky.social)'),
+    ('polandmfa.bsky.social',         1.1, ['poland'],
+        'Polish MFA (English) — listed on gov.pl; posts every few weeks'),
+    ('lithuaniamfa.bsky.social',      1.1, ['belarus', 'poland'],
+        'Lithuania MFA — Belarus border, balloons, Russia; posts and reposts weekly'),
+    ('ro.rfi.fr',                     0.9, ['moldova'],
+        'RFI Romania (Romanian) — many posts a day; Moldova tracker keeps only Moldova-topic posts'),
+    ('kyivindependent.com',           0.9, ['ukraine'],
+        'The Kyiv Independent — English, posts hourly (Ukraine only: the feed is broad)'),
 
     # ── Turkey (Dec 23 2026) — checked live, posting daily ─────
     ('turkishminute.com',             0.9, ['turkey'],
