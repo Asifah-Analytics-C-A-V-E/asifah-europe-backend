@@ -1,6 +1,7 @@
 """
 Telegram Signal Source for Europe Conflict Dashboard
-v2.2.0 - Nov 3 2026  (v2 June 2026)
+v2.3.0 - Dec 23 2026  (v2 June 2026)
+  v2.3.0: saved channel lookups + no-login backup reader (see "SHARED LOGIN").
   v2.2.0: Moldova channels get tier metadata (were defaulting to 'unverified').
 
 Bridges Telethon (async) with Flask (sync) to pull messages
@@ -20,14 +21,28 @@ Usage:
 """
 
 import os
+import json
+import time
 import asyncio
 import base64
+import threading
 from datetime import datetime, timezone, timedelta
+
+import requests
+
+# No-login backup reader (same file as the Middle East backend)
+try:
+    from telegram_public import fetch_public_channels
+    PUBLIC_READER_AVAILABLE = True
+except ImportError:
+    fetch_public_channels = None
+    PUBLIC_READER_AVAILABLE = False
 
 # Telethon import with graceful fallback
 try:
     from telethon import TelegramClient
     from telethon.tl.functions.messages import GetHistoryRequest
+    from telethon.tl.types import InputPeerChannel, InputPeerUser
     from telethon.errors import FloodWaitError, UsernameInvalidError, UsernameNotOccupiedError
     TELETHON_AVAILABLE = True
 except ImportError:
@@ -834,8 +849,122 @@ def fetch_russia_telegram_signals(hours_back=168):
         return []
 
 
+# ============================================================
+# SHARED LOGIN  -- v2.3.0, Dec 23 2026
+# ============================================================
+# All five Asifah backends read Telegram through ONE account, so they share
+# its limits. Turning a handle into a channel id (a "lookup") is the call
+# Telegram limits hardest. This module used to look up every channel again
+# after each deploy, and gave up on the whole list when Telegram said "wait",
+# so Ukraine and Poland read 0 messages while the wait ran (5 to 19 hours).
+#
+#   - Each lookup is saved in Upstash under the same keys the Middle East
+#     backend uses (telegram:entity:<handle>), so a channel either backend
+#     has looked up costs nothing here.
+#   - A lookup wait is remembered (telegram:floodwait_until, also shared) and
+#     only stops NEW lookups. Saved channels keep reading.
+#   - A channel the login could not read this time is read from its public
+#     web page by telegram_public.py (about 20 newest posts, no login).
+UPSTASH_URL = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
+UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
+FLOOD_KEY = 'telegram:floodwait_until'
+ENTITY_TTL_SEC = 30 * 24 * 3600
+DEAD_TTL_SEC = 7 * 24 * 3600        # a handle that does not exist is re-checked weekly
+LOOKUPS_PER_HOUR = 10               # the rest wait their turn; the backup reader covers them
+LOOKUP_SPACING_SEC = 1.0
+CLIENT_WAIT_SEC = 120
+
+_lookup_mem = {}                    # handle (lowercase) -> saved record
+_lookup_times = []
+_flood_until = [0.0]
+_client_lock = threading.Lock()     # one Telegram client at a time on the session file
+
+
+def _redis(cmd):
+    if not (UPSTASH_URL and UPSTASH_TOKEN):
+        return None
+    try:
+        r = requests.post(UPSTASH_URL, headers={'Authorization': f'Bearer {UPSTASH_TOKEN}'},
+                          json=cmd, timeout=5)
+        if r.ok:
+            return (r.json() or {}).get('result')
+    except Exception as e:
+        print(f"[Telegram Europe] saved-lookup store unreachable: {type(e).__name__}")
+    return None
+
+
+def _saved_lookup(channel):
+    key = channel.lower()
+    if key in _lookup_mem:
+        return _lookup_mem[key]
+    raw = _redis(['GET', 'telegram:entity:' + key])
+    if raw:
+        try:
+            _lookup_mem[key] = json.loads(raw)
+            return _lookup_mem[key]
+        except Exception:
+            pass
+    return None
+
+
+def _save_lookup(channel, rec, ttl):
+    rec['at'] = int(time.time())
+    _lookup_mem[channel.lower()] = rec
+    _redis(['SET', 'telegram:entity:' + channel.lower(), json.dumps(rec), 'EX', ttl])
+
+
+def _forget_lookup(channel):
+    if _lookup_mem.pop(channel.lower(), None) is not None:
+        _redis(['DEL', 'telegram:entity:' + channel.lower()])
+
+
+def _peer_from_record(rec):
+    if rec and rec.get('type') == 'channel':
+        return InputPeerChannel(int(rec['id']), int(rec['hash']))
+    if rec and rec.get('type') == 'user':
+        return InputPeerUser(int(rec['id']), int(rec['hash']))
+    return None
+
+
+def _record_from_peer(peer):
+    if isinstance(peer, InputPeerChannel):
+        return {'type': 'channel', 'id': peer.channel_id, 'hash': peer.access_hash}
+    if isinstance(peer, InputPeerUser):
+        return {'type': 'user', 'id': peer.user_id, 'hash': peer.access_hash}
+    return None
+
+
+def _flood_remaining():
+    now = time.time()
+    if _flood_until[0] <= now:
+        try:
+            _flood_until[0] = float(_redis(['GET', FLOOD_KEY]) or 0)
+        except (TypeError, ValueError):
+            pass
+    return max(0, int(_flood_until[0] - now))
+
+
+def _flood_set(seconds):
+    _flood_until[0] = time.time() + int(seconds)
+    _redis(['SET', FLOOD_KEY, str(_flood_until[0]), 'EX', max(int(seconds), 1)])
+
+
+def _take_lookup():
+    now = time.time()
+    _lookup_times[:] = [t for t in _lookup_times if now - t < 3600]
+    if len(_lookup_times) >= LOOKUPS_PER_HOUR:
+        return False
+    _lookup_times.append(now)
+    return True
+
+
 def _telegram_available():
-    """Check if Telegram integration is fully configured."""
+    """True when Telegram can be read, by login or by the backup reader."""
+    return _login_available() or PUBLIC_READER_AVAILABLE
+
+
+def _login_available():
+    """Check if the Telegram login is fully configured."""
     if not TELETHON_AVAILABLE:
         return False
     if not all([TELEGRAM_API_ID, TELEGRAM_API_HASH, TELEGRAM_PHONE]):
@@ -866,16 +995,77 @@ def _ensure_session_file():
     return False
 
 
+def _normalise_channels(channels):
+    """(unique handles, weights, notes).
+
+    Every list here is a list of handle STRINGS except MOLDOVA_CHANNELS, which
+    is a list of (handle, weight, note) tuples (v2.1.0, Oct 6 2026). Handles
+    are not case-sensitive on Telegram, so 'RageIntel' and 'rageintel' are one
+    channel.
+    """
+    handles, weights, notes, seen = [], {}, {}, set()
+    for ch in (channels or []):
+        parts = list(ch) if isinstance(ch, (tuple, list)) else [ch]
+        h = str(parts[0]) if parts and parts[0] else ''
+        if not h or h.lower() in seen:
+            continue
+        seen.add(h.lower())
+        handles.append(h)
+        if len(parts) > 1:
+            weights[h] = parts[1]
+        if len(parts) > 2:
+            notes[h] = parts[2]
+    return handles, weights, notes
+
+
 async def _async_fetch_messages(channels, hours_back=24):
     """
-    Async function to fetch messages from Telegram channels.
+    Fetch messages from Telegram channels: login first, then the public web
+    page for any channel the login could not read.
     Returns list of messages compatible with Europe backend article format.
     """
+    handles, weights, notes = _normalise_channels(channels)
+    done = set()        # read, or known not to exist: the backup skips these
+    messages = []
+    if _login_available():
+        # Fetches queue for the session file instead of sharing it.
+        if _client_lock.acquire(timeout=CLIENT_WAIT_SEC):
+            try:
+                messages = await _login_fetch(handles, hours_back, done)
+            finally:
+                _client_lock.release()
+        else:
+            print(f"[Telegram Europe] login busy for {CLIENT_WAIT_SEC}s -- backup reader only")
+
+    missing = [h for h in handles if h.lower() not in done]
+    if missing and PUBLIC_READER_AVAILABLE:
+        try:
+            for rec in fetch_public_channels(missing, hours_back=hours_back,
+                                             meta_fn=get_channel_meta, label='Europe'):
+                # Same shape as the login records below: 200-character title, no
+                # body, so trackers score both kinds alike.
+                rec['title'] = rec['title'][:200]
+                rec.pop('body', None)
+                messages.append(rec)
+        except Exception as e:
+            print(f"[Telegram Europe] backup reader error: {str(e)[:120]}")
+
+    for m in messages:
+        # Present only for lists that declare one (Moldova today). None means
+        # "no weight declared", never "weight zero".
+        m['source_weight'] = weights.get(m['channel'])
+        m['channel_note'] = notes.get(m['channel'])
+    return messages
+
+
+async def _login_fetch(channels, hours_back, done):
+    """Messages read through the Telegram login. Adds finished handles to done."""
     if not _ensure_session_file():
         return []
 
     messages = []
     since = datetime.now(timezone.utc) - timedelta(hours=hours_back)
+    client = None
 
     try:
         client = TelegramClient(SESSION_NAME, int(TELEGRAM_API_ID), TELEGRAM_API_HASH)
@@ -886,40 +1076,6 @@ async def _async_fetch_messages(channels, hours_back=24):
             await client.disconnect()
             return []
 
-        # v2.0.0: deduplicate case-insensitively -- Telegram handles are not
-        # case-sensitive, so 'RageIntel' and 'rageintel' are one channel.
-        # v2.1.0 (Oct 6 2026) -- NORMALISE THE ENTRY SHAPE FIRST.
-        # Every list here is a list of handle STRINGS except MOLDOVA_CHANNELS,
-        # which is a list of (handle, weight, note) tuples. A tuple has no
-        # .lower(), so the dedupe below raised AttributeError, the outer
-        # handler caught it, and fetch_moldova_telegram_signals returned []
-        # EVERY SCAN while printing "Connection error" -- a dead pipe
-        # reporting itself as a network problem. The weight and note are
-        # carried through rather than discarded, so a caller can use them.
-        norm, _weights, _notes = [], {}, {}
-        for _ch in (channels or []):
-            if isinstance(_ch, (tuple, list)):
-                if not _ch:
-                    continue
-                _h = str(_ch[0])
-                if len(_ch) > 1:
-                    _weights[_h] = _ch[1]
-                if len(_ch) > 2:
-                    _notes[_h] = _ch[2]
-            else:
-                _h = str(_ch)
-            if _h:
-                norm.append(_h)
-        channels = norm
-
-        seen = set()
-        unique_channels = []
-        for _ch in channels:
-            if _ch.lower() not in seen:
-                seen.add(_ch.lower())
-                unique_channels.append(_ch)
-        channels = unique_channels
-
         limit = _msg_limit(hours_back)
         _tiers = {}
         for _ch in channels:
@@ -928,10 +1084,42 @@ async def _async_fetch_messages(channels, hours_back=24):
         print(f"[Telegram Europe] ✅ Connected, fetching from {len(channels)} channels "
               f"(limit {limit}/channel) -- tiers: {_tiers}")
 
+        flood_left = _flood_remaining()
+        held = 0
         for channel in channels:
             _meta = get_channel_meta(channel)
             try:
-                entity = await client.get_entity(channel)
+                saved = _saved_lookup(channel)
+                if saved and saved.get('dead'):
+                    done.add(channel.lower())
+                    continue
+                entity = _peer_from_record(saved)
+                if entity is None:
+                    if flood_left or not _take_lookup():
+                        held += 1       # not now: the backup reader takes it
+                        continue
+                    try:
+                        entity = await client.get_input_entity(channel)
+                    except FloodWaitError as e:
+                        _flood_set(e.seconds)
+                        flood_left = e.seconds
+                        held += 1
+                        print(f"[Telegram Europe] lookup wait {e.seconds}s -- no new lookups until "
+                              f"it ends; saved channels continue")
+                        continue
+                    except (UsernameInvalidError, UsernameNotOccupiedError, ValueError) as e:
+                        if isinstance(e, ValueError) and 'No user has' not in str(e):
+                            raise
+                        _save_lookup(channel, {'dead': True, 'reason': type(e).__name__}, DEAD_TTL_SEC)
+                        done.add(channel.lower())
+                        print(f"[Telegram Europe] @{channel} — invalid/dead username, "
+                              f"skipping for 7 days")
+                        continue
+                    rec = _record_from_peer(entity)
+                    if rec:
+                        _save_lookup(channel, rec, ENTITY_TTL_SEC)
+                    await asyncio.sleep(LOOKUP_SPACING_SEC)
+
                 history = await client(GetHistoryRequest(
                     peer=entity,
                     limit=limit,
@@ -959,41 +1147,36 @@ async def _async_fetch_messages(channels, hours_back=24):
                             'channel': channel,
                             'source_tier': _meta['tier'],
                             'source_lang': _meta['lang'],
-                            # v2.1.0 -- present only for lists that declare one
-                            # (Moldova today). None means "no weight declared",
-                            # never "weight zero".
-                            'source_weight': _weights.get(channel),
-                            'channel_note': _notes.get(channel),
                         })
                         channel_count += 1
 
+                done.add(channel.lower())
                 print(f"[Telegram Europe] @{channel}: {channel_count} messages "
                       f"[{_meta['tier']}/{'+'.join(_meta['lang'])}] (last {hours_back}h)")
 
             except FloodWaitError as e:
-                wait = e.seconds
-                print(f"[Telegram Europe] @{channel} flood wait {wait}s — skipping channel")
-                if wait > 300:
-                    # More than 5 min wait -- bail out of entire Telegram session
-                    print(f"[Telegram Europe] ⚠️ Flood wait > 5min — stopping Telegram fetch early")
-                    break
-                await asyncio.sleep(min(wait, 30))
-                continue
-            except (UsernameInvalidError, UsernameNotOccupiedError):
-                print(f"[Telegram Europe] @{channel} — invalid/dead username, skipping")
-                continue
+                # A wait on reading itself (not on a lookup): stop using the login.
+                print(f"[Telegram Europe] read wait {e.seconds}s at @{channel} -- "
+                      f"backup reader takes the rest")
+                break
             except Exception as e:
                 print(f"[Telegram Europe] @{channel} error: {str(e)[:100]}")
+                # Only a rejected channel id costs a fresh lookup. Any other
+                # error leaves the saved lookup alone.
+                if any(t in type(e).__name__ for t in ('ChannelInvalid', 'ChannelPrivate', 'PeerIdInvalid')):
+                    _forget_lookup(channel)
                 continue
 
         await client.disconnect()
-        print(f"[Telegram Europe] ✅ Total: {len(messages)} messages from {len(channels)} channels")
+        print(f"[Telegram Europe] ✅ Total: {len(messages)} messages from {len(channels)} channels"
+              + (f" ({held} left to the backup reader)" if held else ""))
 
     except Exception as e:
         print(f"[Telegram Europe] ❌ Connection error: {str(e)[:200]}")
         try:
-            await client.disconnect()
-        except:
+            if client:
+                await client.disconnect()
+        except Exception:
             pass
 
     return messages
@@ -1089,5 +1272,6 @@ def get_europe_telegram_status():
         'session_available': os.path.exists(f'{SESSION_NAME}.session') or bool(os.environ.get('TELEGRAM_SESSION_BASE64')),
         'core_channels': EUROPE_CHANNELS,
         'extended_channels': EXTENDED_EUROPE_CHANNELS,
-        'ready': _telegram_available() and (os.path.exists(f'{SESSION_NAME}.session') or bool(os.environ.get('TELEGRAM_SESSION_BASE64')))
+        'backup_reader': PUBLIC_READER_AVAILABLE,
+        'ready': _login_available() and (os.path.exists(f'{SESSION_NAME}.session') or bool(os.environ.get('TELEGRAM_SESSION_BASE64')))
     }
