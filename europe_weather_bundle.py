@@ -60,11 +60,22 @@ WEATHER_CAPITALS = {
     'turkey':       {'name': 'Ankara',    'lat': 39.93, 'lon':  32.86},
     'turkmenistan': {'name': 'Ashgabat',  'lat': 37.96, 'lon':  58.38},
     'ukraine':      {'name': 'Kyiv',      'lat': 50.45, 'lon':  30.52},
+    # Dec 23 2026: the eight cards added since April had no weather here.
+    'bulgaria':     {'name': 'Sofia',     'lat': 42.70, 'lon':  23.32},
+    'estonia':      {'name': 'Tallinn',   'lat': 59.44, 'lon':  24.75},
+    'greece':       {'name': 'Athens',    'lat': 37.98, 'lon':  23.73},
+    'latvia':       {'name': 'Riga',      'lat': 56.95, 'lon':  24.11},
+    'lithuania':    {'name': 'Vilnius',   'lat': 54.69, 'lon':  25.28},
+    'moldova':      {'name': 'Chisinau',  'lat': 47.01, 'lon':  28.86},
+    'romania':      {'name': 'Bucharest', 'lat': 44.43, 'lon':  26.10},
+    'uk':           {'name': 'London',    'lat': 51.51, 'lon':  -0.13},
 }
 
 WEATHER_REDIS_KEY  = 'europe_weather_bundle'
-WEATHER_CACHE_TTL  = 60 * 60              # 1 hour (age check)
-REFRESH_INTERVAL   = 50 * 60              # Refresh every 50 min (before TTL expires)
+# Dec 23 2026: a 7-day forecast does not need hourly refreshes. 3h keeps it
+# current and is 1/4 of the old call volume.
+WEATHER_CACHE_TTL  = 3 * 60 * 60 + 30 * 60  # 3.5 hours (age check)
+REFRESH_INTERVAL   = 3 * 60 * 60            # Refresh every 3 hours
 BOOT_DELAY         = 90                   # Defer first scan 90s after boot
 OPEN_METEO_TIMEOUT = (5, 15)              # (connect, read) seconds
 INTER_CALL_PAUSE   = 0.2                  # Polite pause between open-meteo calls
@@ -78,6 +89,46 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN')
 # REDIS HELPERS — mirrors app.py's load_X_cache_redis / save_X_cache_redis style
 # ═══════════════════════════════════════════════════════════════════════
 
+def _unwrap(raw):
+    """Dec 23 2026: the old save stored the text {"value": "<bundle>"} (see
+    app.py upstash_unwrap). Read that shape and the plain one."""
+    try:
+        obj = json.loads(raw) if isinstance(raw, (str, bytes)) else raw
+    except Exception:
+        return None
+    if isinstance(obj, dict) and set(obj.keys()) == {'value'} and isinstance(obj['value'], str):
+        try:
+            return json.loads(obj['value'])
+        except Exception:
+            return None
+    return obj
+
+
+def _redis_cmd(cmd, timeout=10):
+    if not (UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN):
+        return None
+    try:
+        r = requests.post(UPSTASH_REDIS_URL,
+                          headers={"Authorization": f"Bearer {UPSTASH_REDIS_TOKEN}",
+                                   "Content-Type": "application/json"},
+                          json=cmd, timeout=timeout)
+        return r
+    except Exception as e:
+        print(f"[Weather Bundle] Redis {cmd[0]} error: {e}", flush=True)
+        return None
+
+
+def _lock(key, ttl):
+    """SET NX EX -- True if this worker may do the work (or Redis is down)."""
+    r = _redis_cmd(['SET', key, '1', 'NX', 'EX', str(int(ttl))], timeout=5)
+    if r is None:
+        return True
+    try:
+        return r.json().get('result') == 'OK'
+    except Exception:
+        return True
+
+
 def load_weather_cache_redis():
     """Load weather bundle from Upstash Redis. Returns dict or None."""
     if UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN:
@@ -89,8 +140,7 @@ def load_weather_cache_redis():
             )
             data = resp.json()
             if data.get("result"):
-                cache = json.loads(data["result"])
-                return cache
+                return _unwrap(data["result"])
         except Exception as e:
             print(f"[Weather Bundle] Redis load error: {e}", flush=True)
     return None
@@ -102,19 +152,11 @@ def save_weather_cache_redis(data):
     if UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN:
         try:
             payload = json.dumps(data, default=str)
-            resp = requests.post(
-                f"{UPSTASH_REDIS_URL}/set/{WEATHER_REDIS_KEY}",
-                headers={
-                    "Authorization": f"Bearer {UPSTASH_REDIS_TOKEN}",
-                    "Content-Type": "application/json"
-                },
-                json={"value": payload},
-                timeout=10
-            )
-            if resp.status_code == 200:
+            resp = _redis_cmd(['SET', WEATHER_REDIS_KEY, payload])
+            if resp is not None and resp.status_code == 200:
                 print(f"[Weather Bundle] ✅ Saved bundle to Redis ({data.get('ok_count','?')}/{data.get('total_count','?')} capitals)", flush=True)
             else:
-                print(f"[Weather Bundle] Redis save HTTP {resp.status_code}", flush=True)
+                print(f"[Weather Bundle] Redis save failed ({getattr(resp, 'status_code', 'no response')})", flush=True)
         except Exception as e:
             print(f"[Weather Bundle] Redis save error: {e}", flush=True)
 
@@ -165,13 +207,35 @@ def _fetch_single_capital(target, cap):
 
 
 def _fetch_all_capitals():
-    """Fetch all 9 capitals sequentially with small pauses.
-    Returns dict keyed by target with raw open-meteo payload (or None)."""
-    results = {}
-    for target, cap in WEATHER_CAPITALS.items():
-        results[target] = _fetch_single_capital(target, cap)
-        time.sleep(INTER_CALL_PAUSE)
-    return results
+    """Dec 23 2026: ONE Open-Meteo request for every capital (comma-separated
+    coordinates; Open-Meteo answers with a list in the same order). The old
+    loop made one request per capital, and because the cache could not be read
+    back (see _unwrap) every page view rebuilt the bundle -- Open-Meteo began
+    answering HTTP 429 to the whole list. Returns {target: payload or None}."""
+    names = list(WEATHER_CAPITALS.keys())
+    params = {
+        'latitude':      ','.join(str(WEATHER_CAPITALS[t]['lat']) for t in names),
+        'longitude':     ','.join(str(WEATHER_CAPITALS[t]['lon']) for t in names),
+        'daily':         'weather_code,temperature_2m_max,temperature_2m_min',
+        'timezone':      'auto',
+        'forecast_days': 7,
+    }
+    try:
+        resp = requests.get('https://api.open-meteo.com/v1/forecast', params=params,
+                            timeout=OPEN_METEO_TIMEOUT)
+        if resp.status_code == 200:
+            body = resp.json()
+            if isinstance(body, dict):      # a single location comes back as one object
+                body = [body]
+            if isinstance(body, list) and len(body) == len(names):
+                return {t: (body[i] if isinstance(body[i], dict) and body[i].get('daily') else None)
+                        for i, t in enumerate(names)}
+            print(f"[Weather Bundle] Open-Meteo batch: unexpected shape ({type(body).__name__})", flush=True)
+        else:
+            print(f"[Weather Bundle] Open-Meteo batch returned HTTP {resp.status_code}", flush=True)
+    except Exception as e:
+        print(f"[Weather Bundle] Open-Meteo batch error: {e}", flush=True)
+    return {t: None for t in names}
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -195,6 +259,23 @@ def build_fresh_bundle():
         'ok_count':      ok_count,
         'total_count':   len(WEATHER_CAPITALS),
     }
+    # Dec 23 2026: a failed refresh never replaces a good forecast. Keep the
+    # last bundle's capitals for anything this pass could not fetch.
+    if ok_count < len(WEATHER_CAPITALS):
+        prev = load_weather_cache_redis()
+        prev_caps = (prev or {}).get('capitals') or {}
+        kept = 0
+        for t, v in capitals.items():
+            if v is None and prev_caps.get(t):
+                capitals[t] = prev_caps[t]
+                kept += 1
+        if kept:
+            bundle['ok_count'] = sum(1 for v in capitals.values() if v is not None)
+            bundle['kept_from_last_bundle'] = kept
+            if ok_count == 0 and prev:
+                # Nothing new at all: leave the stored bundle (and its date) alone.
+                print("[Weather Bundle] Refresh got nothing; keeping the last bundle", flush=True)
+                return prev
     save_weather_cache_redis(bundle)
     return bundle
 
@@ -225,7 +306,10 @@ def _refresh_loop():
     time.sleep(BOOT_DELAY)  # Let app.py's existing boot sequence run first
     while True:
         try:
-            build_fresh_bundle()
+            # Two gunicorn workers each run this loop; only one refreshes.
+            fresh, _ = is_weather_cache_fresh()
+            if not fresh and _lock('refresh_lock:europe:weather', 10 * 60):
+                build_fresh_bundle()
         except Exception as e:
             print(f"[Weather Bundle] Refresh loop error: {e}", flush=True)
         time.sleep(REFRESH_INTERVAL)
@@ -264,20 +348,19 @@ def register_weather_endpoints(app):
         if request.method == 'OPTIONS':
             return '', 200
 
-        force = request.args.get('force', '').lower() in ('true', '1', 'yes')
-
-        # Serve from cache if fresh — skip rebuild on user-triggered landings
-        if not force:
-            fresh, cached = is_weather_cache_fresh()
-            if fresh and cached:
-                resp = jsonify(cached)
-                resp.headers['Cache-Control'] = 'public, max-age=600'
-                return resp
-
-        # Cache miss or force: synchronous rebuild. The background thread
-        # keeps this warm, so this path usually only hits on first boot or
-        # manual force refresh.
-        bundle = get_weather_bundle(force=force)
+        # Dec 23 2026: a page view never rebuilds the bundle while ANY bundle
+        # is stored -- fresh or not, it is served and the 3-hourly loop
+        # refreshes it. Only an empty cache (first boot) builds one here, and
+        # only one worker at a time. ?force is no longer public.
+        fresh, cached = is_weather_cache_fresh()
+        if cached:
+            resp = jsonify(cached)
+            resp.headers['Cache-Control'] = 'public, max-age=600'
+            return resp
+        if not _lock('refresh_lock:europe:weather', 10 * 60):
+            return jsonify({'success': False, 'capitals': {}, 'ok_count': 0,
+                            'total_count': len(WEATHER_CAPITALS), 'building': True})
+        bundle = build_fresh_bundle()
         resp = jsonify(bundle)
         resp.headers['Cache-Control'] = 'public, max-age=600'
         return resp
