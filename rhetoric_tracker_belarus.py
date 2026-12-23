@@ -1,8 +1,20 @@
 """
 ═══════════════════════════════════════════════════════════════════════
   ASIFAH ANALYTICS — BELARUS RHETORIC TRACKER
-  v1.2.0 (Oct 4 2026)
+  v1.3.0 (Dec 23 2026)
 ═══════════════════════════════════════════════════════════════════════
+
+v1.3.0 (Dec 23 2026) — BELARUS JOINS THE SHARED RUSSIA WHEEL
+
+  The canonical fingerprint carried no Russia marker spoke_wheel_reader could
+  read (`multiplier.russia_axis` sits in a container the reader does not scan),
+  so Belarus never reached the shared wheel or the GPI, and its level came
+  straight from the volume band. Now spoke:russia:belarus is written every
+  scan by russia_front_spokes with the house gate (volume tops out at L2; L3
+  needs drones/balloons into a neighbour on 2+ outlets or two converging
+  threads; cap L4), a sourced top_signal and a reader-facing `why`. The
+  fingerprint carries hub='russia' and the gated level. NATO Border States
+  also reads drones and balloons sent into Lithuania and Poland.
 
 v1.2.0 (Oct 4 2026) — FEED ROSTER REPAIR, against measured evidence
 
@@ -99,6 +111,7 @@ BACKGROUND REFRESH:
 """
 
 import os
+import re
 import json
 import time
 import threading
@@ -141,7 +154,7 @@ REDIS_KEY_LATEST     = 'rhetoric:belarus:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:belarus:history'
 REFRESH_INTERVAL_SEC = 6 * 3600   # 6h
 
-TRACKER_VERSION = '1.2.0'
+TRACKER_VERSION = '1.3.0'   # Dec 23 2026: spoke:russia:belarus with gated level; balloon/drone keywords | 1.2.0 Oct 4 2026: feed roster repair
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Belarus/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -296,6 +309,10 @@ ACTORS = {
             'nato eastern flank', 'nato forward presence',
             'polish-belarusian border', 'bialystok',
             'migrant pushback', 'border barrier belarus', 'border wall',
+            # v1.3.0: what Minsk sends across, not only who walks across
+            'balloons from belarus', 'belarus balloons', 'smuggling balloons',
+            'drone from belarus', 'drones from belarus', 'vilnius airport closed',
+            'lithuania closes border', 'airspace lithuania',
             'польша беларусь граница', 'литва беларусь',
         ],
     },
@@ -903,6 +920,40 @@ _SPOKE_LEVEL_BY_ALERT = {
     'critical': 4,   # Incident -- Belarus directly implicated
 }
 
+try:
+    from russia_front_spokes import build_spoke as _build_front_spoke, write_spoke as _write_front_spoke
+    FRONT_SPOKES = True
+except ImportError:
+    FRONT_SPOKES = False
+    print('[Belarus Rhetoric] russia_front_spokes unavailable -- Russia spoke not written')
+
+_BELARUS_SPOKE_RX = re.compile(
+    r'\b(belarus\w*|byelorus\w*|minsk|lukashenk\w*|bia\u0142oru\w*|bialorus\w*|'
+    r'\u0431\u0435\u043b\u0430\u0440\u0443\u0441\w*|\u0431\u0435\u043b\u043e\u0440\u0443\u0441\w*|'
+    r'\u043b\u0443\u043a\u0430\u0448\u0435\u043d\u043a\w*|baltarus\w*|baltkrievij\w*)', re.I)
+_BELARUS_RELATIONSHIP = ('Aligned force multiplier: Russian troops and nuclear-capable weapons on '
+                         'Belarusian soil, and a border Minsk uses against Poland and Lithuania.')
+_BELARUS_WHY = ('Belarus lets Russia press NATO from a second direction, through troops and '
+                'missiles based there, migrants and balloons pushed across, and the Suwalki Gap.')
+
+
+def _write_russia_spoke(result, articles, telegram, bluesky):
+    """v1.3.0: spoke:russia:belarus with the gated level. Returns the spoke or {}."""
+    if not FRONT_SPOKES:
+        return {}
+    try:
+        spoke = _build_front_spoke(
+            'belarus', 'Belarus', list(articles or []) + list(telegram or []) + list(bluesky or []),
+            _BELARUS_SPOKE_RX, 'aligned_multiplier', _BELARUS_RELATIONSHIP, _BELARUS_WHY,
+            thin_read=not result.get('any_source_sensed', True),
+            source='rhetoric_tracker_belarus', version=TRACKER_VERSION)
+        _write_front_spoke(spoke)
+        return spoke
+    except Exception as e:
+        print(f'[Belarus Rhetoric] Russia spoke error: {str(e)[:110]}')
+        return {}
+
+
 def _write_canonical_spoke_fingerprint(result):
     """Emit crosstheater:belarus:fingerprint (hub-agnostic per-country schema).
 
@@ -910,12 +961,18 @@ def _write_canonical_spoke_fingerprint(result):
     future Russia-wheel recompute narratives. Runs ALONGSIDE the legacy
     fingerprint:belarus:* writes (emit once, consume many)."""
     alert = result.get('alert_level', 'normal')
-    level = _SPOKE_LEVEL_BY_ALERT.get(alert, 0)
+    # v1.3.0: the gated Russia-spoke level wins; the alert band (pure volume)
+    # is only the fallback when the spoke builder is unavailable.
+    _rs = result.get('russia_spoke') or {}
+    level = int(_rs['level']) if 'level' in _rs else min(2, _SPOKE_LEVEL_BY_ALERT.get(alert, 0))
     ctf = result.get('cross_theater_fingerprints') or {}
     fingerprint = {
         'ts':          datetime.now(timezone.utc).isoformat(),
         'country':     'belarus',
+        'hub':         'russia',               # v1.3.0: names its wheel for spoke_wheel_reader
         'node_class':  'aligned_multiplier',   # Russia force multiplier / Suwalki Gap
+        'top_signal':  _rs.get('top_signal', ''),
+        'why':         _rs.get('why', ''),
         'level':       level,
         'score':       result.get('theatre_score', 0),
         'alert_level': alert,
@@ -1104,6 +1161,9 @@ def run_belarus_rhetoric_scan(force=False):
         'composite_modifier': interpretation.get('composite_modifier', 0),
         'interpreter_version': interpretation.get('interpreter_version'),
     }
+
+    # v1.3.0: Russia-wheel spoke first, so the payload and fingerprint carry it
+    result['russia_spoke'] = _write_russia_spoke(result, articles, telegram_messages, bluesky_signals)
 
     # Persist
     _redis_set(REDIS_KEY_LATEST, result)
