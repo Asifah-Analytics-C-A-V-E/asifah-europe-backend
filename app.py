@@ -2241,11 +2241,36 @@ def _get_greenland_military_boost():
         return 'normal', 0
 
 
+import pressure_index  # Dec 23 2026: shared Pressure Index rules
+
+_pi_rx_cache = {}
+
+
+def _pi_target_rx(target):
+    """Words that mark an English article as about this target (accent-blind)."""
+    if target not in _pi_rx_cache:
+        terms = list(TARGET_KEYWORDS.get(target, {}).get('keywords', []) or [])
+        terms.append(str(target or '').replace('_', ' '))
+        _pi_rx_cache[target] = pressure_index.terms_regex(terms)
+    return _pi_rx_cache[target]
+
+
 def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
     """
     Calculate sophisticated threat probability score.
     Same v2.1 algorithm as Middle East backend.
+
+    Dec 23 2026: counting and scale come from the shared pressure_index.py
+    (only articles about the country, each once; points bend toward 95;
+    rhetoric and military boosts go inside the curve).
     """
+
+    articles_offered = len(articles or [])
+    articles, off_topic_dropped, repeats_dropped = pressure_index.relevant_articles(
+        articles, _pi_target_rx(target))
+    if articles_offered:
+        print(f"[{target}] Pressure Index: {len(articles)} of {articles_offered} articles counted "
+              f"({off_topic_dropped} off-topic, {repeats_dropped} repeats)")
 
     if not articles:
         baseline_adjustment = TARGET_BASELINES.get(target, {}).get('base_adjustment', 0)
@@ -2356,8 +2381,9 @@ def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
     else:
         probability = base_score + baseline_adjustment + (weighted_score * 0.8)
 
-    probability = int(probability)
-    probability = max(10, min(probability, 95))
+    # Dec 23 2026: keep the raw points; the one bend toward 95 comes at the end.
+    raw_points = max(10.0, float(probability))
+    probability = int(pressure_index.soft_ceiling(raw_points))
 
     # ========================================
     # v2.9.0: TRAVEL ADVISORY FLOOR SYSTEM
@@ -2438,9 +2464,12 @@ def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
 
     total_boost = rhetoric_boost + mil_boost
 
+    # Dec 23 2026 (shared Pressure Index): boosts join the raw points before
+    # the bend, so they no longer land on top of a capped score.
+    pre_boost   = probability
+    probability = pressure_index.finalize(raw_points, {'rhetoric': rhetoric_boost, 'military': mil_boost},
+                                          floor=advisory_floor)
     if total_boost > 0:
-        pre_boost   = probability
-        probability = min(95, probability + total_boost)
         print(f'[Europe v1.2] {target} boost: rhetoric +{rhetoric_boost} (L{rhetoric_level}) + mil +{mil_boost} ({mil_posture}) = +{total_boost} | {pre_boost}% → {probability}%')
 
     print(f"[Europe v1.1] {target} scoring:")
@@ -2458,6 +2487,11 @@ def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
         'probability': probability,
         'momentum': momentum,
         'breakdown': {
+            'raw_points': round(raw_points + total_boost, 1),
+            'articles_offered': articles_offered,
+            'off_topic_dropped': off_topic_dropped,
+            'repeats_dropped': repeats_dropped,
+            'formula': 'shared pressure_index: soft_ceiling(base 25 + adjustment + weighted*0.8 + boosts), floor = advisory',
             'base_score': base_score,
             'baseline_adjustment': baseline_adjustment,
             'article_count': len(articles),

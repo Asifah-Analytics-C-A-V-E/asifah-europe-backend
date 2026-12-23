@@ -1297,6 +1297,7 @@ def _compute_theatre_score(actor_results, cross_theater):
 
     if cross_theater.get('axis_reversal_active'):
         score = max(0, score - 15)  # De-tensioning event
+    _unboosted = score
     if cross_theater.get('orban_revival_signal'):
         score = min(100, score + 15)  # Counter-revival pressure
 
@@ -1307,6 +1308,12 @@ def _compute_theatre_score(actor_results, cross_theater):
     elif score >= 30:  level = 2
     elif score >= 15:  level = 1
     else:              level = 0
+
+    # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
+    _base = (5 if _unboosted >= 80 else 4 if _unboosted >= 65 else 3 if _unboosted >= 50
+             else 2 if _unboosted >= 30 else 1 if _unboosted >= 15 else 0)
+    if level > _base:
+        level = max(_base, min(level, 2))
 
     return {
         'theatre_score':  score,
@@ -1381,6 +1388,18 @@ def run_hungary_scan():
         'scan_duration_s': elapsed,
         'from_cache':      False,
     }
+
+    # Dec 23 2026: shared level rule (level_gate.py) has the last word on the
+    # theatre level, before anything is cached or written for other trackers.
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'hungary', ladder=ESCALATION_LEVELS)
+        theatre['theatre_level'] = result.get('theatre_level', theatre['theatre_level'])
+        theatre['theatre_label'] = result.get('theatre_label', theatre['theatre_label'])
+        result['theatre_icon'] = ESCALATION_LEVELS.get(theatre['theatre_level'], {}).get(
+            'icon', result.get('theatre_icon'))
+    except Exception as _lg_err:
+        print(f'[Hungary] level gate skipped: {str(_lg_err)[:80]}')
 
     # Cache + history
     _redis_set(RHETORIC_CACHE_KEY, result, ttl=RHETORIC_CACHE_TTL)

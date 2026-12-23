@@ -1036,6 +1036,20 @@ def run_greece_rhetoric_scan(days=5):
           f'peak L{composite["peak_vector_level"]} | '
           f'detente={diplomatic["scenario"]} | '
           f'{composite["convergence_signal"] or "No convergence signal"}')
+
+    # Dec 23 2026: shared level rule (level_gate.py) has the last word on the
+    # theatre level, before the result is cached. (The spoke:turkey:greece
+    # write above carries the turkey_axis vector level only, not this one.)
+    # theatre_level_platform is what the Europe BLUF reads, so re-sync it.
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'greece', ladder=ESCALATION_LEVELS)
+        if (result.get('level_gate') or {}).get('held'):
+            _plat, _ = _to_platform_level(result['theatre_level'])
+            if _plat is not None:
+                result['theatre_level_platform'] = _plat
+    except Exception as _lg_err:
+        print(f'[Greece Rhetoric] level gate skipped: {str(_lg_err)[:80]}')
     return result
 
 

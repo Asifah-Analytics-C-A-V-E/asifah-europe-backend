@@ -130,6 +130,12 @@ def gated_level(evidence, black_swan=False, cap=FRONT_CAP):
     n = evidence.get('count', 0)
     live = evidence.get('live') or []
     kinetic_n = len((evidence.get('outlets') or {}).get('kinetic') or [])
+    try:   # Dec 23 2026: one rule for every tracker lives in level_gate.py
+        import level_gate
+        return level_gate.rule_level(n, live, kinetic_n, black_swan=black_swan, cap=cap,
+                                     volume_for_l2=VOLUME_FOR_L2)
+    except ImportError:
+        pass
     if black_swan:
         return min(cap, 4), 'tracker black-swan flag (e.g. casualties)'
     if kinetic_n >= 3 and len(live) >= 2:

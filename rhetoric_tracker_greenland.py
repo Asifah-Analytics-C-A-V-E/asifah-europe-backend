@@ -937,6 +937,15 @@ def run_greenland_rhetoric_scan(days=5):
             print(f'[Greenland Rhetoric] build_top_signals error: {str(e)[:120]}')
             result['top_signals'] = []
 
+    # Dec 23 2026: shared level rule (level_gate.py) has the last word on the
+    # theatre level, before anything is cached or written for other trackers.
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'greenland', ladder=ESCALATION_LEVELS)
+        result['is_sovereignty_crisis'] = result.get('theatre_level', 0) >= 3
+    except Exception as _lg_err:
+        print(f'[Greenland Rhetoric] level gate skipped: {str(_lg_err)[:80]}')
+
     _write_canonical_spoke_fingerprint(result)   # Rim Emission Pass -- hub-agnostic
     _write_hub_spokes(result)                    # v1.1.0: spoke:us / russia / china :greenland
 
