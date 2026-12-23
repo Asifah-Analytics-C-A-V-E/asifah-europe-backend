@@ -91,9 +91,9 @@ BLUESKY_TIMEOUT = 8
 #   zelensky-repost.bsky.social
 #
 # STILL ALIVE (do not remove):
-#   donaldtusk.bsky.social, notesfrompoland.bsky.social,
-#   realdonaldtrump.govmirrors.com, state-department.bsky.social,
-#   statedept.govmirrors.com
+#   donaldtusk.bsky.social, notesfrompoland.bsky.social
+#   (Dec 23 2026: the three US-govt handles once listed here resolve but
+#   have not posted since Oct 2025 -- removed, see roster note.)
 #
 # ALIVE BUT EMPTY: azerbaijanmfa.bsky.social returns 200 with no posts. Kept --
 # an empty feed is a real observation; a 400 is not.
@@ -117,14 +117,15 @@ BLUESKY_ACCOUNTS_EUROPE = [
     ('donaldtusk.bsky.social',        1.1, ['poland', 'russia', 'ukraine'],
         'Donald Tusk (PM) — names Russia publicly; attribution = resilience'),
 
-    # ── US government — native Bluesky ────────────────────────
-    ('state-department.bsky.social',  1.0, ['*'],
-        'US State Department (official) — travel advisories, diplomatic signals'),
+    # ── Turkey (Dec 23 2026) — checked live, posting daily ─────
+    ('turkishminute.com',             0.9, ['turkey'],
+        'Turkish Minute — English-language Turkey news (domain handle)'),
+    ('turkeyrecap.bsky.social',       0.9, ['turkey'],
+        'Turkey recap — independent newsletter on Turkish politics & business'),
 
-    # ── US government — govmirrors (X-sourced) ─────────────────
-    # Use mirrors ONLY if native Bluesky account does not exist.
-    ('statedept.govmirrors.com',      0.9, ['*'],
-        'StateDept (X mirror) — redundant with native, kept as backup'),
+    # ── Hungary (Dec 23 2026) — checked live ───────────────────
+    ('szabolcspanyi.bsky.social',     0.9, ['hungary'],
+        'Szabolcs Panyi (VSquare) — Hungary corruption, Russian influence'),
 
     # ── NATO / EU institutions — native Bluesky ────────────────
 
@@ -149,9 +150,10 @@ BLUESKY_ACCOUNTS_EUROPE = [
     # Belarusian democratic movement. Handle is unverified — if it 404s,
     # remove with no impact (graceful degradation pattern).
 
-    # ── govmirrors fallbacks for X-only accounts ──────────────
-    ('realdonaldtrump.govmirrors.com', 1.2, ['greenland', 'ukraine', 'russia', 'poland', 'hungary', 'belarus', 'greece', 'cyprus', 'azerbaijan'],
-        'Trump (X mirror) — Greenland/Ukraine/NATO/Belarus statements'),
+    # ── Removed Dec 23 2026 — silent since late Oct 2025, so every post
+    #    was older than the 7-day window and Turkey / Hungary kept 0:
+    #    state-department.bsky.social, statedept.govmirrors.com,
+    #    realdonaldtrump.govmirrors.com. (govmirrors stopped mirroring.)
 
     # -- Eastern Mediterranean / Caucasus spoke (Greece, Cyprus, Azerbaijan) --
     # Turkey-spoke + Iran-spoke expansion (Jun 2026). The '*' accounts above
@@ -339,12 +341,10 @@ def fetch_ukraine_bluesky_signals(days=7, max_posts_per_account=20):
 def fetch_hungary_bluesky_signals(days=7, max_posts_per_account=20):
     """Bluesky posts relevant to Hungary tracker (v1.0.0 May 17 2026).
 
-    Currently surfaces Hungary mentions via existing govmirror accounts
-    (potus.govmirrors.com, realdonaldtrump.govmirrors.com, secrubio,
-    euvsdisinfo) that already have 'hungary' in their targets list.
-    Hungary-specific native accounts (Tisza party, opposition voices,
-    Hungarian MFA) can be added to BLUESKY_ACCOUNTS_EUROPE in C2.5
-    when those accounts are verified live on Bluesky.
+    Dec 23 2026: the govmirror accounts this used went silent in Oct 2025.
+    Now reads szabolcspanyi.bsky.social (VSquare), checked live.
+    More Hungary-specific accounts can be added to
+    BLUESKY_ACCOUNTS_EUROPE once verified live on Bluesky.
     """
     return fetch_bluesky_for_target('hungary',
                                     days=days,
