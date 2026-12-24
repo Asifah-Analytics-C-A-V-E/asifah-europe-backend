@@ -29,7 +29,7 @@ from urllib.parse import quote_plus, urlparse
 
 import requests
 
-FEEDS_VERSION = '1.0.1'
+FEEDS_VERSION = '1.1.0'   # Dec 24 2026: score_actor(strict=True) and breach_floor(), both opt-in
 
 try:
     from gdelt_gateway import gdelt_fetch_probed as _gw_fetch_probed
@@ -219,15 +219,41 @@ def volume_level(raw_score):
 _TIERS_THAT_COUNT = {'official', 'wire', 'mainstream', 'aggregator', 'aligned', 'state'}
 
 
-def score_actor(actor_id, actor_cfg, articles, telegram_msgs, escalation_levels):
+def score_actor(actor_id, actor_cfg, articles, telegram_msgs, escalation_levels,
+                strict=False, exclude_rx=None):
     """The trackers' shared actor scorer, with the evidence cap applied.
     raw_score (volume) is kept for the composite so history stays comparable;
-    `level` is min(volume level, breadth cap)."""
+    `level` is min(volume level, breadth cap).
+
+    strict=True (v1.1.0, opt-in; Dec 24 2026, the shared evidence rule):
+      * keywords match as whole words in the headline without the publisher's
+        name plus the description (evidence_rules.match_text), never the URL;
+      * this is a count of stories and outlets -- volume -- so the level stops
+        at L2. L3 and above come only from a red line BREACHED on two outlets
+        (breach_floor below). The uncapped reading is kept as level_uncapped;
+      * exclude_rx: a compiled pattern; an item whose text matches is skipped.
+    Callers that do not pass strict are unchanged."""
     keywords = [kw.lower() for kw in actor_cfg['keywords']]
+    if strict:
+        import evidence_rules as _er
+
+        def _text(a, key='body'):
+            return _er.match_text(a).lower() if key == 'body' else _er.match_text({'title': a.get('title')}).lower()
+
+        def _hits(text):
+            if exclude_rx is not None and exclude_rx.search(text):
+                return []
+            return [kw for kw in keywords if _er.phrase_in(kw, text)]
+    else:
+        def _text(a, key='body'):
+            return (a.get(key) or '').lower()
+
+        def _hits(text):
+            return [kw for kw in keywords if kw in text]
     hits, hit_count, outlets = [], 0, set()
     for art in articles:
-        body = (art.get('body') or '').lower()
-        matched = [kw for kw in keywords if kw in body]
+        body = _text(art)
+        matched = _hits(body)
         if matched:
             hit_count += len(matched)
             outlets.add(str(art.get('source') or '').lower())
@@ -236,8 +262,8 @@ def score_actor(actor_id, actor_cfg, articles, telegram_msgs, escalation_levels)
                          'matched_keywords': matched[:5]})
     tg_hits = 0
     for msg in telegram_msgs or []:
-        body = (msg.get('title') or '').lower()
-        matched = [kw for kw in keywords if kw in body]
+        body = _text(msg, 'title')
+        matched = _hits(body)
         if matched:
             tg_hits += len(matched)
             hit_count += len(matched)
@@ -249,13 +275,36 @@ def score_actor(actor_id, actor_cfg, articles, telegram_msgs, escalation_levels)
     raw_score = min(100, int((hit_count / max(baseline, 1)) * 25 * weight))
     vol = volume_level(raw_score)
     level = min(vol, breadth_cap(len(outlets)))
+    level_uncapped = level
+    if strict:
+        level = min(level, 2)
     info = escalation_levels[level]
     return {
         'actor': actor_id, 'name': actor_cfg['name'], 'flag': actor_cfg['flag'], 'icon': actor_cfg['icon'],
         'color': actor_cfg['color'], 'role': actor_cfg['role'],
         'raw_score': raw_score, 'level': level, 'volume_level': vol, 'outlet_count': len(outlets),
         'capped': level < vol,
+        **({'level_uncapped': level_uncapped} if strict else {}),
         'label': info['label'], 'escalation_color': info['color'], 'description': info['description'],
         'article_hits': len(hits), 'keyword_hits': hit_count, 'telegram_hits': tg_hits,
         'top_articles': hits[:5],
     }
+
+
+def breach_floor(level, red_lines, eligible):
+    """v1.1.0 (opt-in; Dec 24 2026): the event path to L3 and above for the
+    trackers whose actor levels now stop at L2. A red line in `eligible` that is
+    BREACHED on evidence (a breach phrase carried by two or more outlets this
+    week, europe_evidence.score_line) lifts the theatre to L3; two such lines
+    lift it to L4. A line lifted to APPROACHING by wheel volume never counts.
+    -> (level, [ids that lifted it]). Never lowers. The shared level gate still
+    has the last word afterwards."""
+    trig = (red_lines or {}).get('triggered') if isinstance(red_lines, dict) else red_lines
+    ids = [r.get('id') for r in (trig or [])
+           if isinstance(r, dict) and r.get('id') in eligible and r.get('status') == 'BREACHED'
+           and r.get('via', 'evidence') == 'evidence' and int(r.get('breach_outlets') or 0) >= 2]
+    if len(ids) >= 2:
+        return max(level, 4), ids
+    if ids:
+        return max(level, 3), ids
+    return level, []

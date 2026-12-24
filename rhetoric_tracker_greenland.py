@@ -86,8 +86,10 @@ from email.utils import parsedate_to_datetime
 from flask import jsonify, request
 
 from europe_feeds import gather, score_actor, breadth_cap, gnews_url, FEEDS_VERSION
+from europe_feeds import breach_floor   # Dec 24 2026 (europe_feeds 1.1.0, opt-in)
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 
-TRACKER_VERSION = '1.1.0'
+TRACKER_VERSION = '1.2.0'   # Dec 24 2026: only this week's news; whole words without the publisher's name; actor volume stops at L2; a red line BREACHED on 2+ outlets lifts | 1.1.0
 SPOKE_TTL = 30 * 3600          # spoke convention: 30h; reader flags >24h as not reporting
 _last_force = {'ts': 0.0}
 FORCE_MIN_INTERVAL = 600
@@ -338,7 +340,7 @@ ACTORS = {
 # ============================================
 RSS_FEEDS = [
     # Arctic-focused outlets (publisher = the feed's host)
-    'https://news.google.com/rss/search?q=site:arctictoday.com&hl=en&gl=US&ceid=US:en',
+    _ER.fresh_url('https://news.google.com/rss/search?q=site:arctictoday.com&hl=en&gl=US&ceid=US:en'),   # Dec 24 2026: this week only
     'https://en.highnorthnews.com/?lab_viewport=rss',   # Dec 21 2026: site moved
     'https://www.sermitsiaq.ag/?lab_viewport=rss',   # Dec 21 2026: old /rss is 404
     # Dec 21 2026: KNR removed -- its only feed stopped in June 2020
@@ -637,15 +639,33 @@ def _fetch_all_articles(days=5):
             if p['url'] not in seen:
                 seen.add(p['url'])
                 articles.append(p)
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with
+    # Africa and Asia). Direct RSS feeds had no date check before this.
+    articles, sensing['recency'] = _ER.fresh(articles, 'Greenland Rhetoric')
     return articles, sensing
 
 
 # ============================================
 # SCORING ENGINE
 # ============================================
+# Dec 24 2026: red lines that may lift the theatre to L3/L4 when BREACHED on
+# two outlets (see breach_floor in the scan).
+_BREACH_LIFT_LINES = ('us_unilateral_action', 'pituffik_access_demand', 'nato_article5_invocation',
+                      'russia_northern_fleet_surge', 'us_economic_coercion_denmark')
+# Not lifting: Danish/European troops arriving in Greenland (an ally reinforcing
+# its own territory -- reassurance, read on its own red line, not a lift),
+# Russian offers (words), the independence vote (politics) and allies backing
+# Denmark (diplomatic support).
+# Dec 24 2026: per-actor excludes (peacekeeping / monitoring stories that must
+# not count as pressure). Empty unless a tracker below sets one.
+_ACTOR_EXCLUDE = {}
+
+
 def _score_actor(actor_id, actor_cfg, articles, telegram_msgs):
     """v1.1.0: shared scorer -- level = min(volume level, outlet-breadth cap)."""
-    return score_actor(actor_id, actor_cfg, articles, telegram_msgs, ESCALATION_LEVELS)
+    # Dec 24 2026: strict=True -- whole words, no publisher name, volume stops at L2.
+    return score_actor(actor_id, actor_cfg, articles, telegram_msgs, ESCALATION_LEVELS,
+                       strict=True, exclude_rx=_ACTOR_EXCLUDE.get(actor_id))
 
 
 def _compute_composite(actor_scores):
@@ -941,6 +961,20 @@ def run_greenland_rhetoric_scan(days=5):
         except Exception as e:
             print(f'[Greenland Rhetoric] build_top_signals error: {str(e)[:120]}')
             result['top_signals'] = []
+
+    # Dec 24 2026, the shared evidence rule: actor volume stops at L2, so the
+    # event path to L3+ is a red line BREACHED on two outlets this week
+    # (europe_feeds.breach_floor: one line L3, two lines L4). US and Russian coercion lines only (see _BREACH_LIFT_LINES).
+    _bf_level, _bf_ids = breach_floor(result.get('theatre_level', 0),
+                                      (result.get('interpretation') or {}).get('red_lines'),
+                                      _BREACH_LIFT_LINES)
+    if _bf_ids and _bf_level > result.get('theatre_level', 0):
+        _info = ESCALATION_LEVELS[_bf_level]
+        result.update({'theatre_level': _bf_level, 'theatre_escalation_level': _bf_level,
+                       'theatre_label': _info['label'], 'theatre_color': _info['color'],
+                       'theatre_escalation_label': _info['label'], 'theatre_escalation_color': _info['color'],
+                       'breach_floor': {'level': _bf_level, 'lines': _bf_ids}})
+        print(f'[Greenland Rhetoric] red line breach floor: L{_bf_level} ({", ".join(_bf_ids)})')
 
     # Dec 23 2026: shared level rule (level_gate.py) has the last word on the
     # theatre level, before anything is cached or written for other trackers.

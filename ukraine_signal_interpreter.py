@@ -37,12 +37,13 @@ USAGE:
 """
 
 import requests
+import re
 from datetime import datetime, timezone
 
 from europe_evidence import (build_corpus, score_line, score_green, find, outlet_level,
-                             phrase_count, corpus_health, STATUS_LEVEL)
+                             phrase_count, corpus_health, STATUS_LEVEL, line_level)
 
-INTERPRETER_VERSION = '1.1.0'
+INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: strict corpus (whole words, no publisher name); one-outlet APPROACHING reads L2
 
 # Europe backend self-call URL (interpreter runs in Europe backend)
 COMMODITY_PROXY_URL = 'http://localhost:10000/api/europe/commodity/ukraine'
@@ -867,10 +868,31 @@ STRATEGIC_LINES = {'kyiv_strike_significant', 'energy_grid_collapse', 'frontline
 # RED / GREEN LINE SCORING (per article, outlets counted)
 # ============================================================
 
+# Dec 24 2026 (the shared evidence rule): the lines that can put Ukraine at L5
+# carry phrases that name no country ("massive blackout", "no electricity",
+# "city falls", "major breakthrough"). They are read only from stories whose
+# HEADLINE names Ukraine, Russia or a place in this war, so a blackout in Cuba
+# or a breakthrough in Sudan cannot breach them.
+_HEADLINE_LINES = {'kyiv_strike_significant', 'energy_grid_collapse', 'frontline_collapse',
+                   'tactical_nuclear_signaling', 'ukraine_strike_russia_significant'}
+_THEATRE_HEADLINE_RX = re.compile(
+    r'ukrain|russia|kyiv|kiev|moscow|kremlin|zelensk|putin|odesa|odessa|kharkiv|kherson|zaporizh|'
+    r'dnipro|donetsk|donbas|luhansk|lviv|sumy|mykolaiv|crimea|sevastopol|pokrovsk|kupiansk|kupyansk|'
+    r'kostiantynivka|kramatorsk|belgorod|kursk|bryansk|'
+    r'\u0443\u043a\u0440\u0430\u0457\u043d|\u0443\u043a\u0440\u0430\u0438\u043d|\u043a\u0438\u0457\u0432|\u043a\u0438\u0435\u0432|\u0440\u043e\u0441\u0441\u0438|\u0440\u043e\u0441\u0456', re.I)
+
+
+def _theatre_headline(it):
+    import evidence_rules as _er
+    return bool(_THEATRE_HEADLINE_RX.search(_er.headline_of({'title': it.get('title') or ''})))
+
+
 def _score_red_lines(corpus):
     out = []
+    named = [it for it in corpus if _theatre_headline(it)]
     for rl in RED_LINES:
-        sc = score_line(corpus, rl.get('triggers_breached', []), rl.get('triggers_approaching', []))
+        sc = score_line(named if rl['id'] in _HEADLINE_LINES else corpus,
+                        rl.get('triggers_breached', []), rl.get('triggers_approaching', []))
         out.append({'id': rl['id'], 'category': rl['category'], 'title': rl['title'],
                     'severity': rl['severity'], 'description': rl['description'], **sc})
     return out
@@ -1064,7 +1086,7 @@ def _actor_levels(scan_data, red_lines, us, drone):
                    if not a.get('co_credit')}
         outlets.discard('')
         vol = min(2, len(outlets))            # breadth, capped: volume never climbs above L2
-        line_lv = max([STATUS_LEVEL.get(_rl(red_lines, rid).get('status', 'INACTIVE'), 0)
+        line_lv = max([line_level(_rl(red_lines, rid))   # Dec 24 2026: two outlets for L3
                        for rid in ACTOR_LINES.get(key, [])] or [0])
         lv = max(vol, line_lv)
         if key == 'us_government':
@@ -1336,7 +1358,7 @@ def _build_fingerprints(red_lines, green_lines, us, nato, drone):
 def interpret_signals(scan_data):
     """Main entry point. Called from rhetoric_tracker_ukraine.py."""
     try:
-        corpus = build_corpus(scan_data)
+        corpus = build_corpus(scan_data, strict=True)   # Dec 24 2026: whole words, no publisher name
         health = corpus_health(scan_data, corpus, THIN_MIN_ARTICLES)
         red_lines = _score_red_lines(corpus)
         green_lines = _score_green_lines(corpus)

@@ -47,11 +47,12 @@ Doctrine: convergence, not prediction. Estimative voice, precedent
 anchored. The reader completes the inference. Absence stays honest.
 """
 
+import re
 from datetime import datetime, timezone
 
 from europe_evidence import build_corpus, corpus_health, find
 
-INTERPRETER_VERSION = '1.1.0'
+INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: strict corpus (whole words, no publisher name); structural lines need a headline naming Armenia or the line
 
 CONVERGENCE_DISCLAIMER = (
     'This composite is a CONVERGENCE indicator, NOT a probability of action. '
@@ -81,7 +82,8 @@ _ARTICLE_KEYS = ('articles_en', 'articles_hy', 'articles_ru')
 def _corpus(scan_data):
     c = scan_data.get('_ev_corpus')
     if c is None:
-        c = build_corpus(scan_data, article_keys=_ARTICLE_KEYS)
+        c = build_corpus(scan_data, article_keys=_ARTICLE_KEYS,
+                         strict=True)   # Dec 24 2026: whole words, no publisher name
         scan_data['_ev_corpus'] = c
     return c
 
@@ -107,11 +109,29 @@ def _line_trigger(status, n, need):
     return ''
 
 
+# Dec 24 2026 (the shared evidence rule): the lines that can lift Armenia to
+# L3+ carry phrases that name no country ("cross-border shelling", "treaty
+# collapse", "parallel government"), and Eurasianet and GDELT carry the whole
+# region. A story counts for them only when its HEADLINE names Armenia, its
+# neighbour across the line, or a place on it.
+_AM_HEADLINE_LINES = {'treaty_collapse', 'corridor_by_force', 'border_kinetic', 'constitutional_crisis'}
+_AM_HEADLINE_RX = re.compile(r'armenia|yerevan|pashinyan|azerbaijan|baku|aliyev|syunik|zangezur|karabakh|'
+                             r'nakhchivan|tavush|gyumri|tripp|trump route|'
+                             r'\u0430\u0440\u043c\u0435\u043d|\u0435\u0440\u0435\u0432\u0430\u043d|\u0430\u0437\u0435\u0440\u0431\u0430\u0439\u0434\u0436\u0430\u043d|\u0431\u0430\u043a\u0443|\u0437\u0430\u043d\u0433\u0435\u0437\u0443\u0440|'
+                             r'\u0570\u0561\u0575\u0561\u057d\u057f\u0561\u0576', re.I)
+
+
+def _am_headline(it):
+    import evidence_rules as _er
+    return bool(_AM_HEADLINE_RX.search(_er.headline_of({'title': it.get('title') or ''})))
+
+
 def _score_red_lines(scan_data):
     out = []
     corpus = _corpus(scan_data)
+    am_corpus = [it for it in corpus if _am_headline(it)]
     for line in RED_LINES:
-        f = find(corpus, line['keywords'])
+        f = find(am_corpus if line['id'] in _AM_HEADLINE_LINES else corpus, line['keywords'])
         n = len(f['outlets'])
         need = max(2, line.get('breach_threshold', 2))
         status = ('BREACHED' if n >= need else 'APPROACHING' if n >= 1

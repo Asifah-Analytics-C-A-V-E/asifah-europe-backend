@@ -40,7 +40,7 @@ from datetime import datetime, timezone
 
 from europe_evidence import build_corpus, score_line, score_green, find, corpus_health
 
-INTERPRETER_VERSION = '1.1.0'
+INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: strict corpus (whole words, no publisher name)
 THIN_MIN_ARTICLES = 30
 
 
@@ -231,7 +231,7 @@ def _corpus(scan_data):
     if not arts:   # cached / test payloads: actors' top articles
         for a in (scan_data.get('actors') or {}).values():
             arts = arts + list(a.get('top_articles') or [])
-    return build_corpus({'articles_en': arts, 'telegram_messages': []})
+    return build_corpus({'articles_en': arts, 'telegram_messages': []}, strict=True)   # Dec 24 2026: whole words, no publisher name
 
 
 def _lvl(actors, key):

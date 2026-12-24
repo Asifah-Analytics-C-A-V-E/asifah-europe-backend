@@ -77,6 +77,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import requests
 import feedparser
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 
 from europe_feeds import gnews_url, fetch_rss_items, user_agent
 
@@ -149,7 +150,7 @@ BRAVE_TIMEOUT       = 12
 
 BRAVE_FALLBACK_MIN_ARTICLES = 10
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'   # Dec 24 2026: only this week's news; whole words without the publisher's name; L3+ needs two outlets on a Hungary headline | 1.1.0
 
 # ============================================================
 # ESCALATION LEVELS
@@ -754,7 +755,7 @@ def _crossteater_update(key, value):
 # ============================================================
 def _fetch_rss(url, name, weight=1.0):
     try:
-        resp = requests.get(url, timeout=RSS_TIMEOUT,
+        resp = requests.get(_ER.fresh_url(url), timeout=RSS_TIMEOUT,
                             headers={'User-Agent': user_agent('Hungary')})
         if resp.status_code != 200:
             return []
@@ -1089,6 +1090,9 @@ def _gather_articles():
             print(f'[Hungary Brave] error: {str(e)[:80]}')
 
     print(f'[Hungary] Total deduplicated articles: {len(all_articles)}')
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with
+    # Africa and Asia). Telegram, Bluesky and GDELT items are dated too.
+    all_articles[:], LAST_SENSING['recency'] = _ER.fresh(all_articles, 'Hungary Rhetoric')
     g = LAST_SENSING.get('gdelt') or {}
     LAST_SENSING['any_sensed'] = bool(LAST_SENSING['rss']['ok'] or LAST_SENSING['gnews']['ok'] or g.get('sensed'))
     LAST_SENSING['degraded'] = (g.get('attempted', 0) > 0 and g.get('sensed', 0) == 0) or not LAST_SENSING['any_sensed']
@@ -1099,6 +1103,45 @@ def _fold(t):
     import unicodedata
     t = unicodedata.normalize('NFKD', str(t or '').lower())
     return ''.join(c for c in t if not unicodedata.combining(c))
+
+
+# Dec 24 2026 (shared evidence rule): a severity word sets L3+ only when it is
+# in a HEADLINE that names Hungary or a Hungarian city, and only when two different outlets carry
+# it. A story about two other parties that mentions Orban in passing, or an
+# outlet's name, no longer puts Hungary at L4-L5.
+# The PLACE, not a politician: Orban and Magyar comment on everyone's crises
+# ("Deadly clashes in Serbia; Orban calls for calm" is not Hungarian unrest).
+_HUNGARY_HEADLINE = re.compile(r'hungar|budapest|magyarorszag|debrecen|szeged|miskolc|pecs|gyor', re.I)
+# Troops, tanks and forces sent to keep or monitor a peace (KFOR, a European
+# reassurance force for Ukraine, EU monitors) are not unrest or escalation.
+_HU_DEPLOY_TERMS = ('troops deployed', 'tanks deployed')
+_HU_PEACEKEEPING = re.compile(
+    r'peace[- ]?keep\w*|\bkfor\b|\beufor\b|\bunifil\b|monitoring mission|\bmonitors?\b|'
+    r'observer mission|verification|verifier|third[- ]party|reassurance force|multinational force|'
+    r'coalition of the willing|stabili[sz]ation force|security guarantee', re.I)
+
+
+def _hu_severity(art):
+    """(high, medium) for one article under the rule above. Headline only,
+    whole words, accents folded."""
+    head = _fold(_ER.headline_of(art))
+    if not _HUNGARY_HEADLINE.search(head):
+        return False, False
+    hi = [t for t in SEVERITY_HIGH if _ER.phrase_in(t, head)]
+    if hi and _HU_PEACEKEEPING.search(head):
+        hi = [t for t in hi if t not in _HU_DEPLOY_TERMS]
+    if hi:
+        return True, False
+    return False, any(_ER.phrase_in(t, head) for t in SEVERITY_MEDIUM)
+
+
+def _hu_outlets(arts):
+    out = set()
+    for a in arts:
+        out.add(_ER.outlet_of(a))
+    out.discard('unknown')
+    out.discard('')
+    return out
 
 
 def _score_actor(actor_key, actor_cfg, articles):
@@ -1116,24 +1159,23 @@ def _score_actor(actor_key, actor_cfg, articles):
 
     nkeywords = [(kw, _fold(kw)) for kw in keywords]
     for art in articles:
-        title = (art.get('title') or '').lower()
-        desc  = (art.get('description') or '').lower()
-        text  = title + ' ' + desc
+        # Dec 24 2026: headline without the publisher's name plus the
+        # description, whole words ("... - Hungary Today" is not a Hungary story).
+        text  = _ER.match_text(art).lower()
         if not text.strip():
             continue
         ftext = _fold(text)   # v1.1.0: 'Orbán' and 'Orban' are the same word
 
-        kw_hits = [kw for kw, fk in nkeywords if fk in ftext]
+        kw_hits = [kw for kw, fk in nkeywords if _ER.phrase_in(fk, ftext)]
         if not kw_hits:
             continue
 
-        tw_hits = [tw for tw in tripwires if _fold(tw) in ftext]
+        tw_hits = [tw for tw in tripwires if _ER.phrase_in(_fold(tw), ftext)]
         if tw_hits:
             tripwire_hits.extend(tw_hits)
 
         # Intensity tags (severity, not volume) + source class
-        sev_high = any(term in text for term in SEVERITY_HIGH)
-        sev_med  = (not sev_high) and any(term in text for term in SEVERITY_MEDIUM)
+        sev_high, sev_med = _hu_severity(art)
         feed_type = (art.get('feed_type') or '').lower()
         src_name  = ((art.get('source') or {}).get('name') or '').lower()
         is_social = (feed_type in ('telegram', 'bluesky')
@@ -1161,22 +1203,26 @@ def _score_actor(actor_key, actor_cfg, articles):
     high_nonsocial = [a for a in high_all if not a.get('_is_social')]
     med_nonsocial  = [a for a in med_all  if not a.get('_is_social')]
 
+    # Dec 24 2026, the shared evidence rule: counted in OUTLETS, not articles.
+    # L3 or higher needs two different outlets; one outlet reads L2.
+    n_high = len(_hu_outlets(high_nonsocial))
+    n_med = len(_hu_outlets(med_nonsocial))
     if statement_count == 0:
         level = 0
     elif high_all:                       # genuine unrest / violence
-        if not high_nonsocial:
-            level = 2                    # social-only early warning
-        elif len(high_nonsocial) >= 2:
-            level = 5                    # multiple corroborated reports
-        else:
-            level = 4                    # single corroborated report
-    elif med_all:                        # coercion / confrontation
-        if not med_nonsocial:
-            level = 2                    # social-only early warning
-        elif len(med_nonsocial) >= 3:
-            level = 4
-        else:
+        if n_high >= 2:
+            level = 5                    # corroborated by two or more outlets
+        elif n_med >= 2:
             level = 3
+        else:
+            level = 2                    # one outlet, or social only
+    elif med_all:                        # coercion / confrontation
+        if n_med >= 3:
+            level = 4
+        elif n_med >= 2:
+            level = 3
+        else:
+            level = 2                    # one outlet, or social only
     else:                                # ordinary politics -> cap L2
         if statement_count <= max(1, baseline * 0.5):
             level = 1

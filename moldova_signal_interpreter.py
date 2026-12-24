@@ -31,9 +31,9 @@ convergence gates (structural energy stress counts only alongside a live vector)
 from datetime import datetime, timezone
 
 from europe_evidence import (build_corpus, score_line, score_green, find, outlet_level,
-                             corpus_health, STATUS_LEVEL)
+                             corpus_health, STATUS_LEVEL, line_level)
 
-INTERPRETER_VERSION = '1.1.0'
+INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: strict corpus (whole words, no publisher name); one-outlet APPROACHING reads L2
 THIN_MIN_ARTICLES = 20
 
 DISCLAIMER = (
@@ -326,7 +326,7 @@ def _russia_pressure(red_lines):
     Moldova is an inbound target, not a war: L5 is never asserted here."""
     lv, top = 0, None
     for r in red_lines:
-        v = STATUS_LEVEL.get(r['status'], 0)
+        v = line_level(r)   # Dec 24 2026: one outlet APPROACHING reads L2, not L3
         if v > lv or (v == lv and top and r['severity'] > top['severity']):
             lv, top = v, r
     return {'level': min(4, lv),
@@ -341,7 +341,7 @@ def _actor_levels(scan_data, red_lines):
                    if not a.get('co_credit')}
         outlets.discard('')
         vol = min(2, len(outlets))
-        line_lv = max([STATUS_LEVEL.get(_rl(red_lines, rid).get('status', 'INACTIVE'), 0)
+        line_lv = max([line_level(_rl(red_lines, rid))   # Dec 24 2026: two outlets for L3
                        for rid in ACTOR_LINES.get(key, [])] or [0])
         lv = max(vol, line_lv)
         if key in ('eu_accession', 'moldovan_government', 'energy_complex'):
@@ -490,7 +490,8 @@ def _build_fingerprints(energy, interference, transnistria, gagauzia, airspace, 
 def interpret_signals(scan_data):
     """Main entry point. Called from rhetoric_tracker_moldova.py."""
     try:
-        corpus = build_corpus(scan_data, article_keys=('articles_en', 'articles_ru', 'articles_ro'))
+        corpus = build_corpus(scan_data, article_keys=('articles_en', 'articles_ru', 'articles_ro'),
+                              strict=True)   # Dec 24 2026: whole words, no publisher name
         health = corpus_health(scan_data, corpus, THIN_MIN_ARTICLES)
         thin = health['thin']
         red_lines = _score_red_lines(corpus)

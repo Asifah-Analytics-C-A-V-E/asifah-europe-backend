@@ -88,10 +88,11 @@ import time
 import threading
 import requests
 import feedparser
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-TRACKER_VERSION = '1.3.0'   # Dec 23 2026: joins the Russia wheel (spoke:russia:poland, gated level) + drones/missiles actor | 1.2.0 Nov 3 2026: co-occurrence matcher + thin-read honesty
+TRACKER_VERSION = '1.4.0'   # Dec 24 2026: only this week's news; whole words without the publisher's name; actor volume stops at L2 | 1.3.0 Dec 23 2026: joins the Russia wheel (spoke:russia:poland, gated level) + drones/missiles actor | 1.2.0 Nov 3 2026: co-occurrence matcher + thin-read honesty
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Poland/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -433,7 +434,11 @@ def _write_russia_spoke(result, articles, telegram, bluesky):
             _POLAND_SPOKE_RX, 'inbound_target', _POLAND_RELATIONSHIP, _POLAND_WHY,
             black_swan=bool(casualty.get('black_swan')),
             thin_read=not result.get('any_source_sensed', True),
-            source='rhetoric_tracker_poland', version=TRACKER_VERSION)
+            source='rhetoric_tracker_poland', version=TRACKER_VERSION,
+            # Dec 24 2026: only a story whose HEADLINE names Poland lights a
+            # thread (the L3+ path), read without the publisher's name
+            # (russia_front_spokes opt-in, as for Belarus).
+            headline_rule=True)
         _write_front_spoke(spoke)
         return spoke
     except Exception as e:
@@ -444,7 +449,7 @@ def _write_russia_spoke(result, articles, telegram, bluesky):
 def _fetch_rss(url, source, weight=0.85, max_items=20):
     out = []
     try:
-        r = requests.get(url, timeout=12, headers=_UA)
+        r = requests.get(_ER.fresh_url(url), timeout=12, headers=_UA)
         if r.status_code != 200:
             return out
         feed = feedparser.parse(r.content)
@@ -663,17 +668,19 @@ def _classify(articles, telegram, bluesky, reddit):
             'statement_count': 0, 'level': 0, 'articles': [],
         }
 
+    # Dec 24 2026 (shared evidence rule): headline without the publisher's
+    # name plus the description, whole words.
     pool = []
     for a in articles:
-        pool.append((a, (a.get('title', '') + ' ' + a.get('description', '')).lower()))
+        pool.append((a, _ER.match_text(a).lower()))
     for s in (telegram or []) + (bluesky or []) + (reddit or []):
         pool.append((s, (s.get('text') or s.get('title') or '').lower()))
 
     for item, text in pool:
-        if not text:
+        if not text.strip():
             continue
         for aid, cfg in ACTORS.items():
-            if any(kw in text for kw in cfg['keywords']):
+            if any(_ER.phrase_in(kw.lower(), text) for kw in cfg['keywords']):
                 summaries[aid]['statement_count'] += 1
                 if len(summaries[aid]['articles']) < 8:
                     summaries[aid]['articles'].append({
@@ -683,10 +690,13 @@ def _classify(articles, telegram, bluesky, reddit):
                     })
 
     # Actor level from statement volume — a SENSOR reading, not a judgment.
+    # Dec 24 2026, the shared evidence rule: volume alone stops at L2. The
+    # uncapped count reading is kept as volume_level.
     for aid, s in summaries.items():
         n = s['statement_count']
-        s['level'] = (5 if n >= 25 else 4 if n >= 15 else 3 if n >= 8
-                      else 2 if n >= 4 else 1 if n >= 1 else 0)
+        s['volume_level'] = (5 if n >= 25 else 4 if n >= 15 else 3 if n >= 8
+                             else 2 if n >= 4 else 1 if n >= 1 else 0)
+        s['level'] = min(2, s['volume_level'])
     return summaries
 
 
@@ -811,6 +821,9 @@ def run_poland_rhetoric_scan(force=False):
             seen.add(u)
         deduped.append(a)
     articles = deduped
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with
+    # Africa and Asia). The RSS date check above already did this for RSS.
+    articles, sensing['recency'] = _ER.fresh(articles, 'Poland Rhetoric')
     # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
     try:
         import us_spoke_countries
@@ -961,6 +974,28 @@ def run_poland_rhetoric_scan(force=False):
         'disclaimer': ('This composite is a CONVERGENCE indicator, NOT a probability of '
                        'action.'),
     }
+
+    # Dec 24 2026, the shared evidence rule. Poland has no shared level gate;
+    # the Europe BLUF reads each vector's band word as a level ('high',
+    # 'fracturing' = L3), and those bands are counts of stories -- volume. Each
+    # count vector now carries an explicit 'level' (which the BLUF reads first)
+    # held at L2; the band word stays for the page, the uncapped reading is
+    # kept as level_volume. The event paths are unchanged: a casualty-rung
+    # kinetic event on two outlets (hybrid tempo L3), the black swan
+    # (alert 'critical'), and the gated Russia spoke.
+    _BAND_LV = {'quiet': 0, 'holding': 0, 'simmering': 2, 'elevated': 2, 'contested': 2, 'strained': 2,
+                'high': 3, 'active': 3, 'fracturing': 3, 'eroding': 3}
+    for _vk in ('hybrid_tempo', 'ukraine_wedge', 'instrumentalized_migration', 'cohabitation',
+                'defence_attrition', 'consensus_integrity'):
+        _v = result.get(_vk)
+        if not isinstance(_v, dict) or isinstance(_v.get('level'), int):
+            continue
+        _raw = _BAND_LV.get(str(_v.get('band') or _v.get('state') or '').lower(), 0)
+        _cap = 2
+        if _vk == 'hybrid_tempo' and int(((_v.get('domains') or {}).get('kinetic') or {}).get('rung') or 0) >= 3:
+            _cap = 3     # casualty rung: needs two outlets in the interpreter
+        _v['level_volume'] = _raw
+        _v['level'] = min(_raw, _cap)
 
     # v1.3.0: Russia-wheel spoke first, so the payload and fingerprint carry it
     result['russia_spoke'] = _write_russia_spoke(result, articles, telegram, bluesky)

@@ -25,7 +25,7 @@ WHY THIS EXISTS
 import unicodedata
 from urllib.parse import urlparse
 
-EVIDENCE_VERSION = '1.1.0'
+EVIDENCE_VERSION = '1.2.0'   # Dec 24 2026: opt-in strict=True (whole words, no publisher name, no link)
 
 # Telegram tiers that may count as an outlet. 'unverified' never corroborates.
 _COUNTED_TIERS = {'official', 'wire', 'mainstream', 'aggregator', 'aligned', 'state', None, ''}
@@ -66,11 +66,24 @@ def _item_text(a):
     return norm(' '.join(str(p) for p in parts))
 
 
+def _strict_text(a):
+    """v1.2.0 (opt-in): the text a line is read from under the shared evidence
+    rule -- the headline without the publisher's name plus the description
+    (evidence_rules.match_text), never the link, so "... - Kyiv Post" or a URL
+    slug cannot carry a phrase."""
+    import evidence_rules as _er
+    return norm(_er.match_text(a, fields=('description', 'summary', 'content', 'text')))
+
+
 def build_corpus(scan_data, article_keys=('articles_en', 'articles_uk', 'articles_ru', 'articles_ro', 'articles_pl'),
-                 telegram_key='telegram_messages', social_keys=('reddit_signals', 'bluesky_signals')):
+                 telegram_key='telegram_messages', social_keys=('reddit_signals', 'bluesky_signals'),
+                 strict=False):
     """-> list of {text, title, url, outlet, kind}. kind: news | telegram | social.
     De-duplicates by normalised title so one wire story syndicated twice under the
-    same headline is one item (it still counts each distinct publisher once)."""
+    same headline is one item (it still counts each distinct publisher once).
+    strict=True (v1.2.0, opt-in): phrases match as whole words in the headline
+    without the publisher plus the description (see _strict_text). Callers that
+    do not pass it are unchanged."""
     out, seen = [], set()
 
     def add(a, kind):
@@ -80,8 +93,9 @@ def build_corpus(scan_data, article_keys=('articles_en', 'articles_uk', 'article
         if not title.strip() or key in seen:
             return
         seen.add(key)
-        out.append({'text': _item_text(a), 'title': title, 'url': a.get('url') or a.get('link') or '',
-                    'outlet': outlet, 'kind': kind,
+        out.append({'text': _strict_text(a) if strict else _item_text(a), 'title': title,
+                    'url': a.get('url') or a.get('link') or '',
+                    'outlet': outlet, 'kind': kind, 'strict': bool(strict),
                     'tier': a.get('source_tier') if kind == 'telegram' else None})
 
     for k in article_keys:
@@ -102,6 +116,13 @@ def _counts(item):
     return item['kind'] in ('news',) or (item['kind'] == 'telegram' and item.get('tier') in _COUNTED_TIERS)
 
 
+def _has(term, it):
+    if it.get('strict'):
+        import evidence_rules as _er
+        return _er.phrase_in(term, it['text'])
+    return term in it['text']
+
+
 def find(corpus, terms, max_evidence=4):
     """Items carrying any of `terms`. -> {outlets:set, phrases:set, social:int, evidence:[...]}"""
     terms = [norm(t) for t in (terms or []) if t]
@@ -109,10 +130,10 @@ def find(corpus, terms, max_evidence=4):
     if not terms:
         return res
     for it in corpus:
-        hit = next((t for t in terms if t in it['text']), None)
+        hit = next((t for t in terms if _has(t, it)), None)
         if not hit:
             continue
-        res['phrases'].update(t for t in terms if t in it['text'])
+        res['phrases'].update(t for t in terms if _has(t, it))
         if _counts(it):
             if it['outlet'] not in res['outlets'] and len(res['evidence']) < max_evidence:
                 res['evidence'].append({'title': it['title'][:180], 'outlet': it['outlet'],
@@ -188,3 +209,18 @@ def corpus_health(scan_data, corpus, min_articles, min_outlets=4):
 
 
 STATUS_LEVEL = {'INACTIVE': 0, 'WATCHING': 2, 'APPROACHING': 3, 'BREACHED': 4}
+
+
+def line_level(line):
+    """v1.2.0 (opt-in): STATUS_LEVEL under the two-outlet rule. APPROACHING is
+    L3 only when a breach phrase from one outlet is backed by a SECOND outlet
+    on the same line (its evidence names two outlets). Approach phrases alone
+    -- often a bare name ("ilan shor", "ogrf") -- and a breach phrase from one
+    outlet alone read L2. BREACHED (a breach phrase on two outlets) stays L4."""
+    st = (line or {}).get('status', 'INACTIVE')
+    lv = STATUS_LEVEL.get(st, 0)
+    if st == 'APPROACHING':
+        outlets = {e.get('outlet') for e in (line.get('evidence') or []) if isinstance(e, dict)}
+        if not (int(line.get('breach_outlets') or 0) >= 1 and len(outlets - {None, ''}) >= 2):
+            lv = 2
+    return lv

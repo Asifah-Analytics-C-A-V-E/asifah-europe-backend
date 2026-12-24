@@ -67,6 +67,7 @@ import os
 import json
 import threading
 import time
+import re
 import requests
 import xml.etree.ElementTree as ET
 import urllib.parse
@@ -75,8 +76,10 @@ from email.utils import parsedate_to_datetime
 from flask import jsonify, request
 
 from europe_feeds import gather, score_actor, breadth_cap, gnews_url, FEEDS_VERSION
+from europe_feeds import breach_floor   # Dec 24 2026 (europe_feeds 1.1.0, opt-in)
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 
-TRACKER_VERSION = '1.1.0'
+TRACKER_VERSION = '1.2.0'   # Dec 24 2026: only this week's news; whole words without the publisher's name; actor volume stops at L2; a red line BREACHED on 2+ outlets lifts | 1.1.0
 SPOKE_TTL = 30 * 3600          # spoke convention: 30h; reader flags >24h as not reporting
 _last_force = {'ts': 0.0}
 FORCE_MIN_INTERVAL = 600
@@ -580,15 +583,33 @@ def _fetch_all_articles(days=5):
             if p['url'] not in seen:
                 seen.add(p['url'])
                 articles.append(p)
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with
+    # Africa and Asia). Direct RSS feeds had no date check before this.
+    articles, sensing['recency'] = _ER.fresh(articles, 'Cyprus Rhetoric')
     return articles, sensing
 
 
 # ============================================
 # SCORING ENGINE
 # ============================================
+# Dec 24 2026: red lines that may lift the theatre to L3/L4 when BREACHED on
+# two outlets (see breach_floor in the scan).
+_BREACH_LIFT_LINES = ('turkish_troop_surge', 'drillship_escort', 'varosha_unilateral', 'talks_collapse', 'greece_turkey_casus_belli', 'iran_hezbollah_threat')
+# Dec 24 2026: per-actor excludes (peacekeeping / monitoring stories that must
+# not count as pressure). Empty unless a tracker below sets one.
+_ACTOR_EXCLUDE = {
+    # A routine renewal of the UN peacekeeping mandate (UNFICYP) is not
+    # pressure on the Green Line; incidents in the buffer zone still count.
+    'green_line': re.compile(r'mandate (?:renewal|renewed|extended|extension|rollover)|'
+                             r'(?:renews?|extends?|extended|renewed) (?:the |its )?(?:unficyp |peacekeeping )?mandate', re.I),
+}
+
+
 def _score_actor(actor_id, actor_cfg, articles, telegram_msgs):
     """v1.1.0: shared scorer -- level = min(volume level, outlet-breadth cap)."""
-    return score_actor(actor_id, actor_cfg, articles, telegram_msgs, ESCALATION_LEVELS)
+    # Dec 24 2026: strict=True -- whole words, no publisher name, volume stops at L2.
+    return score_actor(actor_id, actor_cfg, articles, telegram_msgs, ESCALATION_LEVELS,
+                       strict=True, exclude_rx=_ACTOR_EXCLUDE.get(actor_id))
 
 
 def _compute_composite(actor_scores):
@@ -799,6 +820,20 @@ def run_cyprus_rhetoric_scan(days=5):
             result['top_signals'] = []
 
     print(f'[Cyprus Rhetoric] Scan complete in {elapsed}s | Theatre L{composite["theatre_level"]} ({composite["theatre_score"]}/100) | {composite["convergence_signal"] or "No convergence signal"}')
+
+    # Dec 24 2026, the shared evidence rule: actor volume stops at L2, so the
+    # event path to L3+ is a red line BREACHED on two outlets this week
+    # (europe_feeds.breach_floor: one line L3, two lines L4). Every Cyprus line is a coercive event (troop surge, escorted drillship, Varosha, talks collapse, casus belli, an Iran/Hizballah threat).
+    _bf_level, _bf_ids = breach_floor(result.get('theatre_level', 0),
+                                      (result.get('interpretation') or {}).get('red_lines'),
+                                      _BREACH_LIFT_LINES)
+    if _bf_ids and _bf_level > result.get('theatre_level', 0):
+        _info = ESCALATION_LEVELS[_bf_level]
+        result.update({'theatre_level': _bf_level, 'theatre_escalation_level': _bf_level,
+                       'theatre_label': _info['label'], 'theatre_color': _info['color'],
+                       'theatre_escalation_label': _info['label'], 'theatre_escalation_color': _info['color'],
+                       'breach_floor': {'level': _bf_level, 'lines': _bf_ids}})
+        print(f'[Cyprus Rhetoric] red line breach floor: L{_bf_level} ({", ".join(_bf_ids)})')
 
     # Dec 23 2026: shared level rule (level_gate.py) has the last word on the
     # theatre level, before anything is cached or written for other trackers.
