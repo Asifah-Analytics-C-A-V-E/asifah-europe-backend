@@ -51,6 +51,7 @@ import threading
 import time
 import requests
 import xml.etree.ElementTree as ET
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, volume stops at L2 (shared rules)
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
@@ -479,7 +480,7 @@ def _fetch_rss(url, timeout=10):
     out = []
     try:
         headers = {'User-Agent': 'Mozilla/5.0 (compatible; AsifahAnalytics/1.0)'}
-        r = requests.get(url, headers=headers, timeout=timeout)
+        r = requests.get(_ER.fresh_url(url), headers=headers, timeout=timeout)
         if r.status_code != 200:
             return out
         root = ET.fromstring(r.content)
@@ -500,7 +501,11 @@ def _fetch_rss(url, timeout=10):
                     published_iso = ''
             out.append({
                 'title': title, 'url': link, 'source': src or 'RSS',
-                'published': published_iso, 'body': f"{title} {desc}",
+                # Dec 24 2026 (correction): the body that keywords are matched
+                # against is the headline without the publisher's name plus the
+                # description ("... - Greek Reporter" is not a Greek story).
+                'published': published_iso,
+                'body': _ER.match_text({'title': title, 'description': desc}),
             })
     except Exception as e:
         print(f"[Greece Rhetoric] RSS error ({url[:50]}): {str(e)[:60]}")
@@ -524,7 +529,7 @@ def _fetch_gdelt(query, lang='eng', days=5, timeout=15):
                 'url': art.get('url', ''),
                 'source': art.get('domain', 'GDELT'),
                 'published': art.get('seendate', ''),
-                'body': title,
+                'body': _ER.match_text({'title': title}),   # Dec 24 2026: no publisher name
             })
     except Exception as e:
         print(f"[Greece Rhetoric] GDELT error ({query[:30]}): {str(e)[:60]}")
@@ -551,6 +556,8 @@ def _fetch_all_articles(days=5):
         time.sleep(0.5)   # be gentle with GDELT between sequential calls
 
     print(f"[Greece Rhetoric] Fetched {len(articles)} unique articles")
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    articles, _recency = _ER.fresh(articles, 'Greece Rhetoric')
     return articles
 
 
@@ -561,15 +568,10 @@ def _fetch_all_articles(days=5):
 # WORD BOUNDARIES, not as substrings -- otherwise "ege" matches "lEGEndary", "aEGEan",
 # slugs, etc., and silently inflates a vector to a false high. Multi-word / hyphenated /
 # longer keywords stay on fast substring matching (they are specific enough).
-_WB_CACHE = {}
+# Dec 24 2026: every keyword now matches as whole words (the shared evidence
+# rule, evidence_rules.phrase_in), not only the short ones.
 def _kw_in_body(kw, body):
-    if (' ' in kw) or ('-' in kw) or ('+' in kw) or len(kw) > 4:
-        return kw in body
-    pat = _WB_CACHE.get(kw)
-    if pat is None:
-        pat = re.compile(r'(?<![a-z0-9])' + re.escape(kw) + r'(?![a-z0-9])')
-        _WB_CACHE[kw] = pat
-    return pat.search(body) is not None
+    return _ER.phrase_in(kw, body)
 
 
 def _score_actor(actor_id, actor_cfg, articles, telegram_msgs):
@@ -665,6 +667,12 @@ def _score_actor(actor_id, actor_cfg, articles, telegram_msgs):
     elif raw_score >= 12: level = 1
     else:                 level = 0
 
+    # Dec 24 2026, the shared evidence rule: this level is a statement COUNT,
+    # and article volume alone stops at L2. The uncapped reading is kept as
+    # volume_level so nothing is thrown away.
+    volume_level = level
+    level = min(level, 2)
+
     level_info = ESCALATION_LEVELS[level]
 
     # v1.1.0 -- the PLATFORM translation, made at the emitter.
@@ -682,6 +690,7 @@ def _score_actor(actor_id, actor_cfg, articles, telegram_msgs):
         'role':             actor_cfg['role'],
         'raw_score':        raw_score,
         'level':            level,
+        'volume_level':     volume_level,
         'label':            level_info['label'],
         'escalation_color': level_info['color'],
         'description':      level_info['description'],
@@ -834,6 +843,10 @@ def _compute_composite(actor_scores, military, migration, diplomatic):
     elif composite >= 28: theatre_level = 2
     elif composite >= 12: theatre_level = 1
     else:                 theatre_level = 0
+
+    # Dec 24 2026, the shared evidence rule: the composite is a weighted
+    # statement count, and article volume alone stops at L2.
+    theatre_level = min(theatre_level, 2)
 
     level_info = ESCALATION_LEVELS[theatre_level]
 
@@ -1009,7 +1022,7 @@ def run_greece_rhetoric_scan(days=5):
     result = {
         'success':               True,
         'theatre':               'Greece',
-        'version':               '1.2.0',   # Dec 19 2026: Greek-language Google News per vector + GDELT Greek
+        'version':               '1.3.1',   # Dec 24 2026 (1.3.1): no publisher names in the matched text | 1.3.0 Dec 24 2026: only this week's news; whole words; volume stops at L2 | 1.2.0 Dec 19 2026: Greek-language Google News per vector + GDELT Greek
         'timestamp':             now,
         'scanned_at':            now,
         'scan_duration_seconds': elapsed,

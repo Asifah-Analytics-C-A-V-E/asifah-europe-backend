@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 
 import requests
 
-VERSION = '1.0.2'   # Dec 23 2026: Finnish drone/missile words (drooni, lennokki, ohjus); (1.0.1) Romanian adjective forms
+VERSION = '1.1.0'   # Dec 24 2026: opt-in headline rule and excludes (Belarus first; defaults unchanged) | 1.0.2 Dec 23 2026: Finnish drone/missile words (drooni, lennokki, ohjus); (1.0.1) Romanian adjective forms
 SPOKE_TTL = 30 * 3600            # scans run every ~12h; 30h survives one missed cycle
 VOLUME_FOR_L2 = 5                # items naming Russia + country before volume reads L2
 FRONT_CAP = 4
@@ -100,19 +100,44 @@ def _cut(text, n):
     return cut + '\u2026'
 
 
-def read_front(items, country_rx):
+def _story_text(item):
+    """Dec 24 2026: the headline without the publisher's name, plus the body with
+    the publisher's name taken out (evidence_rules.match_text), so "... - The
+    Moscow Times" or "... - Belarus Today" never names Russia or the country."""
+    try:
+        import evidence_rules as _ER
+        return (_ER.match_text(item, fields=('description', 'text')).strip(),
+                _ER.headline_of(item))
+    except Exception:
+        return _text(item), str(item.get('title') or '')
+
+
+def read_front(items, country_rx, headline_rule=False, exclude_rx=None):
     """Count what the items say about Russia and this country.
 
     Returns the evidence the gate needs: matching items, distinct outlets per
-    thread, and the candidate headlines. Pure function, no I/O."""
+    thread, and the candidate headlines. Pure function, no I/O.
+
+    headline_rule (Dec 24 2026, opt-in, the Asia #37 lesson): the text is the
+    story without the publisher's name, and an item lights a THREAD (the L3+
+    path) only when its headline names this country. It still counts toward
+    volume. exclude_rx: items it matches light no thread (a prisoner swap held
+    in Belarus is not Belarusian pressure)."""
     matched, outlets = [], {k: set() for k in THREADS}
     for it in items or []:
         if not isinstance(it, dict):
             continue
-        txt = _text(it)
+        if headline_rule:
+            txt, head = _story_text(it)
+        else:
+            txt, head = _text(it), None
         if not txt or not RUSSIA_RX.search(txt) or not country_rx.search(txt):
             continue
         threads = [k for k, rx in THREADS.items() if rx.search(txt)]
+        if headline_rule and not country_rx.search(head or ''):
+            threads = []
+        if exclude_rx is not None and exclude_rx.search(txt):
+            threads = []
         src = _outlet(it) or 'unnamed source'
         for k in threads:
             outlets[k].add(src.lower())
@@ -190,8 +215,9 @@ def why_line(base, evidence):
 
 
 def build_spoke(country, display, items, country_rx, node_class, relationship, why_base,
-                black_swan=False, thin_read=False, source='', version='', cap=FRONT_CAP):
-    ev = read_front(items, country_rx)
+                black_swan=False, thin_read=False, source='', version='', cap=FRONT_CAP,
+                headline_rule=False, exclude_rx=None):
+    ev = read_front(items, country_rx, headline_rule=headline_rule, exclude_rx=exclude_rx)
     level, basis = gated_level(ev, black_swan=black_swan, cap=cap)
     return {
         'ts': datetime.now(timezone.utc).isoformat(),

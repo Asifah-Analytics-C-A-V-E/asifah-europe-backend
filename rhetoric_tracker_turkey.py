@@ -100,6 +100,7 @@ import threading
 import re
 import requests
 import feedparser
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 from datetime import datetime, timezone
 from flask import jsonify, request
 
@@ -152,7 +153,7 @@ REDIS_KEY_LATEST     = 'rhetoric:turkey:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:turkey:history'
 REFRESH_INTERVAL_SEC = 6 * 3600
 
-TRACKER_VERSION = '1.8.0'   # Dec 23 2026: Black Sea & Straits lane (ship strikes, shadow fleet, Montreux; EN/TR queries; black_sea block on the payload, not scored) | 1.7.0 Dec 19 2026: Kurdish-language sources (GDELT Kurmanji + Sorani; Rudaw and Kurdistan24 via Google News; Turkish-language Kurdish-file query) | 1.6.0 Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
+TRACKER_VERSION = '1.9.1'   # Dec 24 2026 (1.9.1): no publisher names; red lines read headlines that name Turkey | 1.9.0 Dec 24 2026: only this week's news sets a level; whole words; L3 needs two outlets | 1.8.0 Dec 23 2026: Black Sea & Straits lane (ship strikes, shadow fleet, Montreux; EN/TR queries; black_sea block on the payload, not scored) | 1.7.0 Dec 19 2026: Kurdish-language sources (GDELT Kurmanji + Sorani; Rudaw and Kurdistan24 via Google News; Turkish-language Kurdish-file query) | 1.6.0 Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Turkey/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -723,7 +724,7 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20):
     """
     articles = []
     try:
-        r = requests.get(url, headers={'User-Agent': TRACKER_USER_AGENT}, timeout=12)
+        r = requests.get(_ER.fresh_url(url), headers={'User-Agent': TRACKER_USER_AGENT}, timeout=12)
         if r.status_code != 200:
             print(f'[Turkey RSS] {source_name}: HTTP {r.status_code} -- feed not read')
             return articles
@@ -1016,6 +1017,8 @@ def _fetch_all_articles():
         if url and url not in seen:
             seen.add(url)
             unique.append(a)
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, sensing['recency'] = _ER.fresh(unique, 'Turkey Rhetoric')
 
     sensing['any_sensed'] = bool(
         sensing['rss']['ok'] or sensing['gdelt']['sensed']
@@ -1032,12 +1035,15 @@ def _fetch_all_articles():
 # ============================================================
 
 def _score_article_for_actor(article, actor_def):
+    # Dec 24 2026 (correction): the headline without the publisher's name, the
+    # description, and the link's PATH (not its site), so "... - Turkish Minute"
+    # or turkishminute.com never puts a story on Turkey.
+    from urllib.parse import urlparse
     text = ' '.join([
-        (article.get('title') or '').lower(),
-        (article.get('description') or '').lower(),
-        (article.get('url') or '').lower().replace('-', ' ').replace('_', ' '),
+        _ER.match_text(article).lower(),
+        urlparse(article.get('url') or '').path.lower().replace('-', ' ').replace('_', ' '),
     ])
-    hits = sum(1 for kw in actor_def['keywords'] if kw.lower() in text)
+    hits = sum(1 for kw in actor_def['keywords'] if _ER.phrase_in(kw.lower(), text))
     return hits
 
 
@@ -1420,15 +1426,22 @@ def _evidence_capped_alert(raw_alert, interpretation):
     """Volume cannot climb above evidence: no red line APPROACHING caps the band
     at 'elevated'; none BREACHED caps it at 'high'. Returns (alert, note)."""
     rl = (interpretation or {}).get('red_lines') or {}
+    # Dec 24 2026, the shared evidence rule: L3 (high) needs two outlets. A line
+    # can read APPROACHING on breach language from ONE outlet, so only a line
+    # carried by two or more outlets lifts the cap above 'elevated'.
+    two_outlet_approach = any(
+        max(int(t.get('breach_outlets') or 0), int(t.get('approach_outlets') or 0)) >= 2
+        for t in (rl.get('triggered') or []) if t.get('status') == 'APPROACHING')
     if rl.get('breached_count'):
         cap = 'critical'
-    elif rl.get('approaching_count'):
+    elif two_outlet_approach:
         cap = 'high'
     else:
         cap = 'elevated'
     if _ALERT_ORDER.index(raw_alert) > _ALERT_ORDER.index(cap):
         return cap, (f'Volume alone read {raw_alert.upper()}; capped at {cap.upper()} because '
-                     + ('no red line is breached.' if cap == 'high' else 'no red line is approaching.'))
+                     + ('no red line is breached.' if cap == 'high'
+                        else 'no red line is approaching on two outlets.'))
     return raw_alert, ''
 
 
@@ -1468,8 +1481,9 @@ def _write_israel_spoke(interpretation):
                   if r.get('id') == 'turkey_israel_direct_clash'), {})
     if clash.get('status') == 'BREACHED':
         level = max(level, 4)
-    elif clash.get('status') == 'APPROACHING':
-        level = max(level, 3)
+    elif clash.get('status') == 'APPROACHING' and max(
+            int(clash.get('breach_outlets') or 0), int(clash.get('approach_outlets') or 0)) >= 2:
+        level = max(level, 3)   # Dec 24 2026: L3 needs two outlets (one-outlet APPROACHING stays below)
     top = (clash.get('plain') if clash.get('status') in ('BREACHED', 'APPROACHING')
            else 'Turkey-Israel friction: ' + str(mf.get('band', 'normal')))
     payload = {

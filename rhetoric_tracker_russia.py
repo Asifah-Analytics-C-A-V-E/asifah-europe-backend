@@ -119,13 +119,14 @@ from email.utils import parsedate_to_datetime
 from flask import jsonify, request
 
 from europe_feeds import gnews_url, fetch_rss_items, user_agent
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 
 try:
     from gdelt_gateway import gdelt_fetch_probed as _gw_fetch_probed
 except Exception:
     _gw_fetch_probed = None
 
-TRACKER_VERSION = '1.6.0'
+TRACKER_VERSION = '1.7.1'   # Dec 24 2026 (1.7.1): no publisher names; L4+ headline rule; Russian one-word Arctic/hybrid phrases need a force word or NATO target | 1.7.0 Dec 24 2026: only this week's news sets a level; whole words; two outlets for L3+
 LAST_SENSING = {}
 _last_force = {'ts': 0.0}
 FORCE_MIN_INTERVAL = 600
@@ -1808,7 +1809,7 @@ def _parse_pub_date(pub_str):
 def _fetch_rss(url, source_name, weight=0.85, max_items=20):
     articles = []
     try:
-        resp = requests.get(url, timeout=(5, 12),
+        resp = requests.get(_ER.fresh_url(url), timeout=(5, 12),
                             headers={'User-Agent': user_agent('Russia')})
         if resp.status_code != 200:
             print(f"[Russia RSS] {source_name}: HTTP {resp.status_code}")
@@ -1955,7 +1956,7 @@ def _fetch_all_articles():
         try:
             if 'news.google.com' in src['url']:
                 LAST_SENSING['gnews']['attempted'] += 1
-                got, ok = fetch_rss_items(src['url'], 'Russia', max_items=20)
+                got, ok = fetch_rss_items(_ER.fresh_url(src['url']), 'Russia', max_items=20)
                 LAST_SENSING['gnews']['ok'] += 1 if ok else 0
                 fetched = _gnews_to_russia(got, src.get('weight', 1.0))
                 LAST_SENSING['gnews']['items'] += len(fetched)
@@ -2005,6 +2006,9 @@ def _fetch_all_articles():
             unique.append(art)
 
     print(f"[Russia Rhetoric] After dedup: {len(unique)} articles")
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, _recency = _ER.fresh(unique, 'Russia Rhetoric')
+    LAST_SENSING['recency'] = _recency
     g = LAST_SENSING.get('gdelt') or {}
     LAST_SENSING['any_sensed'] = bool((LAST_SENSING.get('rss') or {}).get('ok') or
                                       (LAST_SENSING.get('gnews') or {}).get('ok') or g.get('sensed'))
@@ -2018,15 +2022,15 @@ def _fetch_all_articles():
 
 def _score_article_for_actor(article, actor_key, actor_def):
     """Score an article for a specific actor. Returns (level, trigger_phrase)."""
-    title = (article.get('title') or '').lower()
-    desc  = (article.get('description') or '').lower()
-    text  = f"{title} {desc}"
+    # Dec 24 2026 (correction): headline without the publisher's name, plus the
+    # description, so "... - The Moscow Times" never puts a story on Russia.
+    text = _ER.match_text(article).lower()
 
     for kw in actor_def.get('keywords', []):
-        if kw.lower() in text:
+        if _ER.phrase_in(kw.lower(), text):
             # Check tripwires first
             for tw in actor_def.get('tripwires', []):
-                if tw.lower() in text:
+                if _ER.phrase_in(tw.lower(), text):
                     return 4, tw
             return 1, kw
     return 0, None
@@ -2037,12 +2041,10 @@ def _score_vector(articles, trigger_dict):
     max_level = 0
     trigger   = None
     for art in articles:
-        title = (art.get('title') or '').lower()
-        desc  = (art.get('description') or '').lower()
-        text  = f"{title} {desc}"
+        text = _ER.match_text(art).lower()     # Dec 24 2026: no publisher name
         for level in sorted(trigger_dict.keys(), reverse=True):
             for phrase in trigger_dict[level]:
-                if phrase.lower() in text:
+                if _ER.phrase_in(phrase.lower(), text):
                     if level > max_level:
                         max_level = level
                         trigger   = phrase
@@ -2054,14 +2056,46 @@ VECTOR_EVIDENCE = {}        # {vector: {'level', 'phrase', 'outlets', 'source'}}
 COOCCURRENCE_REPORT = {}    # europe_signal_matcher report -- last scan
 
 
-def _score_vector_c(articles, trigger_dict, name, context=None):
-    """_score_vector under the corroboration rule (Nov 3 2026). Falls back to the
-    old single-article read only if the matcher is missing."""
-    if not _eu_corroborated:
-        lvl, trig = _score_vector(articles, trigger_dict)
-        VECTOR_EVIDENCE[name] = {'level': lvl, 'phrase': trig, 'outlets': None, 'source': 'literal_uncorroborated'}
-        return lvl, trig
-    lvl, phrase, n = _eu_corroborated(articles, trigger_dict, context)
+def _corroborated_vector(articles, trigger_dict, context=None, head_levels=()):
+    """europe_signal_matcher.corroborated_vector, word for word, except that a
+    phrase must appear as whole words (Dec 24 2026, the shared evidence rule).
+    -> (level, phrase, outlets_at_level). L3+ needs 2 outlets at that level.
+    Dec 24 2026 (correction, the Asia #37 lesson): the text is the headline
+    without the publisher's name plus the description; and at the levels in
+    `head_levels` the phrase AND its context word must be in the headline,
+    because a story's body often uses the same words about another story."""
+    per, phrase_at, outlets_at = {}, {}, {}
+    for a in articles or []:
+        if not isinstance(a, dict):
+            continue
+        text = _ER.match_text(a).lower()
+        head = _ER.headline_of(a).lower()
+        for level in sorted(trigger_dict, reverse=True):
+            where = head if level in head_levels else text
+            hit = next((p for p in trigger_dict[level] if _ER.phrase_in(p.lower(), where)), None)
+            if not hit:
+                continue
+            if context and level in context:
+                if not any(_ER.phrase_in(t.lower(), where) for t in context[level]):
+                    continue
+            o = _ER.outlet_of(a)
+            if level > per.get(o, 0):
+                per[o] = level
+            phrase_at.setdefault(level, hit)
+            outlets_at.setdefault(level, set()).add(o)
+            break
+    L = _ER.corroborated_level(per)
+    phrase = phrase_at.get(L)
+    if L and phrase is None:
+        phrase = next((phrase_at[x] for x in sorted(phrase_at, reverse=True) if x >= L), None)
+    n = len({o for lv, os_ in outlets_at.items() if lv >= L for o in os_}) if L else 0
+    return L, phrase, n
+
+
+def _score_vector_c(articles, trigger_dict, name, context=None, head_levels=()):
+    """_score_vector under the corroboration rule (Nov 3 2026). Dec 24 2026:
+    whole words, and the two-outlet rule no longer depends on the matcher."""
+    lvl, phrase, n = _corroborated_vector(articles, trigger_dict, context, head_levels)
     raw, _ = _score_vector(articles, trigger_dict)
     VECTOR_EVIDENCE[name] = {'level': lvl, 'phrase': phrase, 'outlets': n, 'source': 'literal',
                              'held_back_from': raw if raw > lvl else None}
@@ -2089,6 +2123,22 @@ def _classify_articles(articles):
                 if level > max_level:
                     max_level   = level
                     max_trigger = trigger
+
+        # Dec 24 2026, the shared evidence rule: one story never sets L3+. A
+        # tripwire puts the actor at L4 only when two outlets carry that phrase
+        # this week; otherwise it is held where two outlets agree (at most L2).
+        raw_level = max_level
+        max_level = _ER.hold_to_evidence(max_level, [
+            {'level': a['escalation_level'], 'title': a.get('title'), 'source': a.get('source'),
+             'url': a.get('url')} for a in matched])
+        for tw in actor_def.get('tripwires', []):
+            if len(_ER.tripwire_outlets(tw, matched)) >= 2:
+                max_level = max(max_level, 4)
+                max_trigger = tw
+                break
+        if max_level < raw_level:
+            max_trigger = next((a['trigger_phrase'] for a in matched
+                                if a['escalation_level'] <= max_level), None)
 
         matched.sort(key=lambda x: (
             -x.get('escalation_level', 0),
@@ -2124,13 +2174,52 @@ def _classify_articles(articles):
                'lavrov', 'zakharova', 'shoigu', 'gerasimov', 'belousov',
                '\u0440\u043e\u0441\u0441\u0438', '\u043a\u0440\u0435\u043c\u043b',
                '\u043f\u0443\u0442\u0438\u043d']
+    # Dec 24 2026 (correction, the Asia #37 lesson): at L4 and up (L5 for the
+    # war's own ground_ops ladder) the headline must carry the phrase and, where
+    # there is one, its context word. The Russian-language one-word phrases on
+    # the Arctic and hybrid ladders ('Арктика', 'Северный флот', 'ледокол',
+    # 'отключение электроэнергии', 'беспилотник над') also need a force word
+    # (Arctic) or a NATO/European target (hybrid): "the Arctic" in a TASS
+    # economics story, a power cut in Kharkiv or a Ukrainian drone over Moscow
+    # is not Russia pressing NATO. Every English phrase on those rungs already
+    # carries one of these words, so their reading does not change.
+    _ARCTIC_FORCE = ['seize', 'seizes', 'seized', 'seizure', 'invasion', 'invade', 'closes', 'closed',
+                     'closure', 'war', 'sinks', 'sank', 'sinking', 'attack', 'deployment', 'deploys',
+                     'deployed', 'surge', 'buildup', 'build-up', 'military', 'blocked', 'force',
+                     'exercise', 'drill', 'full scale', 'full-scale',
+                     '\u0437\u0430\u0445\u0432\u0430\u0442', '\u0432\u0442\u043e\u0440\u0436',
+                     '\u0432\u043e\u0439\u043d', '\u0430\u0442\u0430\u043a', '\u0432\u043e\u0435\u043d\u043d',
+                     '\u0443\u0447\u0435\u043d\u0438', '\u0440\u0430\u0437\u0432\u0435\u0440\u0442',
+                     '\u0437\u0430\u043a\u0440\u044b', '\u043f\u043e\u0442\u043e\u043f']
+    _HYBRID_TARGET = ['nato', 'europe', 'european', 'eu', 'undersea', 'baltic', 'poland', 'polish',
+                      'lithuania', 'lithuanian', 'latvia', 'latvian', 'estonia', 'estonian', 'finland',
+                      'finnish', 'sweden', 'swedish', 'norway', 'norwegian', 'denmark', 'danish',
+                      'germany', 'german', 'france', 'french', 'britain', 'british', 'uk', 'netherlands',
+                      'dutch', 'belgium', 'belgian', 'romania', 'romanian', 'moldova', 'moldovan', 'czech',
+                      'bulgaria',
+                      '\u043d\u0430\u0442\u043e', '\u0435\u0432\u0440\u043e\u043f', '\u0431\u0430\u043b\u0442\u0438',
+                      '\u043f\u043e\u043b\u044c\u0448', '\u043b\u0438\u0442\u0432', '\u043b\u0430\u0442\u0432\u0438',
+                      '\u044d\u0441\u0442\u043e\u043d', '\u0444\u0438\u043d\u043b\u044f\u043d\u0434',
+                      '\u0448\u0432\u0435\u0446', '\u043d\u043e\u0440\u0432\u0435\u0433', '\u0434\u0430\u043d\u0438',
+                      '\u0433\u0435\u0440\u043c\u0430\u043d', '\u0444\u0440\u0430\u043d\u0446',
+                      '\u0431\u0440\u0438\u0442\u0430\u043d', '\u0440\u0443\u043c\u044b\u043d',
+                      '\u043c\u043e\u043b\u0434\u0430\u0432', '\u043c\u043e\u043b\u0434\u043e\u0432',
+                      '\u0447\u0435\u0445\u0438', '\u0431\u043e\u043b\u0433\u0430\u0440']
+    # L4 also covers Russia's partners and the energy lever, as its English phrases do.
+    _HYBRID_L4 = _HYBRID_TARGET + ['energy', 'pipeline', 'disinformation', 'dprk', 'north korea', 'iran',
+                                   'cuba', 'wagner', 'africa',
+                                   '\u05d9\u05e9\u05e8\u05d0\u05dc', '\u05e1\u05d5\u05e8\u05d9\u05d4',
+                                   '\u05d4\u05ea\u05d9\u05d0\u05d5\u05dd']
     vectors = {
         'nuclear':    _score_vector_c(articles, NUCLEAR_TRIGGERS, 'nuclear',
-                                      {5: _RU_CTX, 4: _RU_CTX, 3: _RU_CTX}),
-        'ground_ops': _score_vector_c(articles, GROUND_OPS_TRIGGERS, 'ground_ops', {5: _RU_CTX}),
-        'nato_flank': _score_vector_c(articles, NATO_FLANK_TRIGGERS, 'nato_flank'),
-        'arctic':     _score_vector_c(articles, ARCTIC_TRIGGERS, 'arctic'),
-        'hybrid':     _score_vector_c(articles, HYBRID_TRIGGERS, 'hybrid'),
+                                      {5: _RU_CTX, 4: _RU_CTX, 3: _RU_CTX}, head_levels=(4, 5)),
+        'ground_ops': _score_vector_c(articles, GROUND_OPS_TRIGGERS, 'ground_ops', {5: _RU_CTX},
+                                      head_levels=(5,)),
+        'nato_flank': _score_vector_c(articles, NATO_FLANK_TRIGGERS, 'nato_flank', head_levels=(4, 5)),
+        'arctic':     _score_vector_c(articles, ARCTIC_TRIGGERS, 'arctic',
+                                      {5: _ARCTIC_FORCE, 4: _ARCTIC_FORCE}, head_levels=(4, 5)),
+        'hybrid':     _score_vector_c(articles, HYBRID_TRIGGERS, 'hybrid',
+                                      {5: _HYBRID_TARGET, 4: _HYBRID_L4}, head_levels=(4, 5)),
     }
 
     # Co-occurrence (Nov 3 2026): the stories the phrase ladders miss. Live read
@@ -2141,7 +2230,10 @@ def _classify_articles(articles):
     # non-belligerent -- never battlefield strikes inside Ukraine) and black_sea.
     if _eu_vectors:
         try:
-            _cv, _crep = _eu_vectors('russia', articles)
+            # Dec 24 2026 (correction): the matcher reads the headline without
+            # the publisher's name ("... - The Moscow Times" is not Russia); the
+            # outlet is still counted from the publisher's name.
+            _cv, _crep = _eu_vectors('russia', articles, publisher_free=True)
             COOCCURRENCE_REPORT.clear()
             COOCCURRENCE_REPORT.update(_crep)
             for _k in ('nato_flank', 'hybrid'):
@@ -2211,20 +2303,23 @@ def _score_russia_regime_signals(articles):
         'yuan_settlement': RUSSIA_YUAN_SETTLEMENT_TRIGGERS,
     }
     scores = {dim: 0 for dim in dimensions}
+    per_outlet = {dim: {} for dim in dimensions}
 
     for article in articles:
-        title = (article.get('title', '') or '').lower()
-        desc  = (article.get('description', '') or '').lower()
-        text  = f"{title} {desc}"
+        text = _ER.match_text(article).lower()     # Dec 24 2026: no publisher name
 
         for dim, ladder in dimensions.items():
             # Find highest level matched in this article for this dimension
             for level in range(5, 0, -1):
                 phrases = ladder.get(level, [])
-                if any(phrase.lower() in text for phrase in phrases):
-                    if level > scores[dim]:
-                        scores[dim] = level
+                if any(_ER.phrase_in(phrase.lower(), text) for phrase in phrases):
+                    o = _ER.outlet_of(article)
+                    per_outlet[dim][o] = max(level, per_outlet[dim].get(o, 0))
                     break
+
+    # Dec 24 2026, the shared evidence rule: L3+ needs two outlets at that level.
+    for dim in dimensions:
+        scores[dim] = _ER.corroborated_level(per_outlet[dim])
 
     scores['max'] = max(scores.values()) if scores else 0
     scores['active_count'] = sum(1 for dim in dimensions if scores[dim] >= 3)

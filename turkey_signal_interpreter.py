@@ -86,8 +86,10 @@ from datetime import datetime, timezone
 from europe_evidence import (EVIDENCE_VERSION, build_corpus, corpus_health,
                               find, score_green, score_line)
 from europe_evidence import norm, _counts   # v1.2.0: Lebanon co-occurrence read
+import evidence_rules as _ER                 # v1.4.0: headline_of (shared rules)
+from urllib.parse import urlparse as _urlparse
 
-INTERPRETER_VERSION = '1.3.0'   # Dec 19 2026: Turkish-diacritic and Kurdish terms in the Turkey gate; Turkish/Kurdish phrases on the Kurdish file | 1.2.0 Nov 21 2026: Lebanon ladder reads co-occurrence (Bilal Erdogan visit was invisible to exact phrases); rung 5 no longer fires on Israel's own buffer zone
+INTERPRETER_VERSION = '1.4.0'   # Dec 24 2026: no publisher name in the matched text; red lines read only items whose headline names Turkey (or a Turkish outlet's), plus rule excludes | Dec 19 2026: Turkish-diacritic and Kurdish terms in the Turkey gate; Turkish/Kurdish phrases on the Kurdish file | 1.2.0 Nov 21 2026: Lebanon ladder reads co-occurrence (Bilal Erdogan visit was invisible to exact phrases); rung 5 no longer fires on Israel's own buffer zone
 
 CONVERGENCE_DISCLAIMER = (
     'This composite is a CONVERGENCE indicator, NOT a probability of '
@@ -419,6 +421,14 @@ RED_LINES = [
             'opposition leadership arrests. Domestic pressure transmits '
             'to foreign-policy risk appetite in both directions -- '
             'caution before elections, diversion plays under stress.',
+        # v1.4.0: Lebanon's and Syria's currency is also the lira.
+        # A Turkish citizen in a foreign court is not Turkey's domestic crisis.
+        'exclude': ['lebanese lira', 'syrian lira', 'lebanese pound', 'syrian pound',
+                    'livre libanaise', 'a turkish citizen', 'turkish national', 'turkish-born',
+                    'turkish-german', 'german court', 'berlin court', 'dutch court', 'french court',
+                    'swiss court', 'austrian court', 'belgian court', 'swedish court', 'danish court',
+                    'british court', 'london court', 'us court', 'u.s. court', 'federal court',
+                    'court in germany', 'court in berlin'],
         'triggers_breached': [
             # v1.1: the Imamoglu trial has run since March 2026 and the CHP court
             # ruling landed May 21 2026 -- reporting ON them is baseline now.
@@ -699,14 +709,46 @@ def _is_turkey_item(item):
     return any(t in text for t in TURKEY_TERMS)
 
 
+def _drop_publisher(item):
+    """v1.4.0 (Dec 24 2026, the Asia #37 lesson): the publisher's name is not
+    part of the story. "... - Turkish Minute" or a turkishminute.com link must
+    not put a story on Turkey; the outlet is still counted from item['outlet']."""
+    title = str(item.get('title') or '')
+    head = _ER.headline_of({'title': title})
+    text = item.get('text') or ''
+    if head != title:
+        pub = norm(title.rsplit(' - ', 1)[1].strip())
+        if pub:
+            text = text.replace(pub, ' ')
+    host = _urlparse(str(item.get('url') or '')).netloc.lower()
+    if host and not host.endswith(('news.google.com', 't.me')):
+        text = text.replace(norm(host), ' ')
+    item['text'] = text
+    item['head'] = norm(head)
+    return item
+
+
 def _corpus_for(scan_data):
     """(full corpus, Turkey-gated corpus). Built once per interpret call."""
     full = scan_data.get('_corpus')
     if not isinstance(full, list):
         full = build_corpus(scan_data,
                             article_keys=('articles_en', 'articles_tr', 'articles_other'))
+    full = [_drop_publisher(c) for c in full]
     gated = [c for c in full if _is_turkey_item(c)]
     return full, gated
+
+
+def _turkey_in_headline(item):
+    """v1.4.0: the headline itself names Turkey, or a Turkish outlet published
+    it (there the subject is implicit, as in the topic gate)."""
+    outlet = item.get('outlet') or ''
+    if any(h in outlet for h in TURKISH_OUTLET_HINTS):
+        return True
+    head = item.get('head')
+    if head is None:
+        head = norm(_ER.headline_of({'title': item.get('title') or ''}))
+    return bool(_TURKEY_RX.search(head))
 
 
 # ============================================================
@@ -1044,8 +1086,17 @@ def _check_keywords(scan_data, keywords):
 
 def _score_red_lines(corpus):
     triggered = []
+    # v1.4.0 (Dec 24 2026): a red line is the L3+ path, so it reads only items
+    # whose HEADLINE names Turkey (or a Turkish outlet's). A story about two
+    # other parties that names Turkey in passing, or only in the publisher's
+    # name, no longer lights one. A line's own 'exclude' drops look-alikes.
+    head_corpus = [c for c in corpus if _turkey_in_headline(c)]
     for line in RED_LINES:
-        s = score_line(corpus, line['triggers_breached'], line['triggers_approaching'])
+        lc = head_corpus
+        if line.get('exclude'):
+            ex = [norm(x) for x in line['exclude']]
+            lc = [c for c in lc if not any(x in c['text'] for x in ex)]
+        s = score_line(lc, line['triggers_breached'], line['triggers_approaching'])
         triggered.append({
             'id':               line['id'],
             'category':         line['category'],

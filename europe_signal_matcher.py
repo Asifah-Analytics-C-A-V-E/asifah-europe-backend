@@ -53,7 +53,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-MATCHER_VERSION = '1.0.0'
+MATCHER_VERSION = '1.1.0'   # Dec 24 2026: rule-specific excludes on Russia's hybrid rules; opt-in publisher-free text (Russia)
 
 
 # ----------------------------------------------------------------------------
@@ -112,6 +112,22 @@ def outlet_of(a):
 
 def _text(a):
     return ' '.join(str(a.get(k) or '') for k in ('title', 'description', 'summary', 'content', 'text'))
+
+
+def _text_no_publisher(a):
+    """Dec 24 2026 (the Asia #37 lesson, asia_signal_matcher v1.2.0): the
+    headline without the publisher's name, and the body with that name taken
+    out, so "... - The Moscow Times" never reads as Russia. Opt-in (Russia)."""
+    title = str(a.get('title') or '')
+    head = title
+    if ' - ' in title:
+        h, tail = title.rsplit(' - ', 1)
+        if h.strip() and 0 < len(tail.strip()) <= 60:
+            head = h
+    body = ' '.join(str(a.get(k) or '') for k in ('description', 'summary', 'content', 'text'))
+    if head != title:
+        body = body.replace(title.rsplit(' - ', 1)[1].strip(), ' ')
+    return re.sub(r'<[^>]+>|https?://\S+', ' ', head + ' ' + body)
 
 
 def _R(name, level, groups, exclude=None):
@@ -198,6 +214,12 @@ MIGRATION = ['migrant*', 'migrat*', 'irregular migration', 'attempts to cross', 
              'border fence', 'border barrier', 'border wall', 'tunnel*', 'instrumentali*', 'weaponi*',
              'hybrid migration', 'migracj*', 'migranc*']
 BORDER = ['border', 'frontier', 'granic*']
+# Dec 24 2026 (the Asia #37 lesson): an ordinary crime or accident that only
+# names Russia or a NATO country is not the hybrid campaign. A Russian tourist's
+# drunken hotel fire in Germany, a wildfire arrest, a footballer's agent.
+NOT_HYBRID = ['tourist*', 'drunk*', 'brawl*', 'wildfire*', 'forest fire*', 'bushfire*', 'house fire*',
+              'apartment fire*', 'insurance fraud', 'travel agent*', 'estate agent*', 'football agent*',
+              'sports agent*', "player's agent", 'transfer window']
 
 # Cohabitation: president vs government -- the gap the Poland tracker calls THE OPENING.
 PL_PRES = ['nawrocki', 'president', 'presidential', 'prezydent*', 'palac prezydencki']
@@ -289,12 +311,12 @@ RUSSIA_VECTORS = {
     ],
     # The deniable campaign: sabotage, cyber, influence, weaponised migration.
     'hybrid': [
-        _R('sabotage_harm', 4, [SABOTAGE, NONBELL, HARM], exclude=HISTORY),
-        _R('sabotage_attributed', 3, [SABOTAGE, NONBELL, RU], exclude=HISTORY),
-        _R('sabotage_case', 3, [SABOTAGE, LAW, NONBELL], exclude=HISTORY),
+        _R('sabotage_harm', 4, [SABOTAGE, NONBELL, HARM], exclude=HISTORY + NOT_HYBRID),
+        _R('sabotage_attributed', 3, [SABOTAGE, NONBELL, RU], exclude=HISTORY + NOT_HYBRID),
+        _R('sabotage_case', 3, [SABOTAGE, LAW, NONBELL], exclude=HISTORY + NOT_HYBRID),
         _R('spy_expelled', 3, [RU, ['spy', 'spies', 'espionage', 'intelligence ties', 'agent*', 'diplomat*'],
                                ['expel*', 'deport*', 'arrest*', 'detain*', 'charged', 'persona non grata'],
-                               NONBELL], exclude=HISTORY),
+                               NONBELL], exclude=HISTORY + [x for x in NOT_HYBRID if x != 'tourist*']),
         _R('cyber_attributed', 3, [CYBER, RU, NONBELL], exclude=HISTORY),
         _R('migration_weaponised', 3, [MIGRATION, BY + RU, NONBELL], exclude=HISTORY),
         _R('influence_op', 2, [COGNITIVE, RU, NONBELL], exclude=HISTORY),
@@ -327,7 +349,7 @@ PROFILES = {'poland': POLAND_COUNTS, 'russia': RUSSIA_VECTORS}
 # ----------------------------------------------------------------------------
 # SCANNING
 # ----------------------------------------------------------------------------
-def _scan(articles, ladders):
+def _scan(articles, ladders, publisher_free=False):
     per = {k: {} for k in ladders}
     rule_at = {k: {} for k in ladders}
     examples = {k: [] for k in ladders}
@@ -336,7 +358,7 @@ def _scan(articles, ladders):
     for a in articles or []:
         if not isinstance(a, dict):
             continue
-        nt = norm(_text(a))
+        nt = norm(_text_no_publisher(a) if publisher_free else _text(a))
         if not nt.strip():
             continue
         outlet = outlet_of(a)
@@ -411,10 +433,11 @@ def cooccurrence_report(tracker, scan_data):
     return {'version': MATCHER_VERSION, 'tracker': tracker, 'domains': reads}
 
 
-def vector_cooccurrence(tracker, articles):
-    """-> (vector_levels {name: level}, report)."""
+def vector_cooccurrence(tracker, articles, publisher_free=False):
+    """-> (vector_levels {name: level}, report). publisher_free (Dec 24 2026):
+    match on the story without the publisher's name; outlets still counted."""
     ladders = PROFILES.get(tracker, {})
-    reads = _scan(_pool(articles), ladders)
+    reads = _scan(_pool(articles), ladders, publisher_free=publisher_free)
     levels = {k: r['level'] for k, r in reads.items()}
     return levels, {'version': MATCHER_VERSION, 'tracker': tracker, 'vectors': reads}
 
