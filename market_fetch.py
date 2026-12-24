@@ -53,6 +53,7 @@ import csv
 import time
 import threading
 from datetime import datetime, timezone
+from market_day_change import futures_previous_close as _futures_previous_close
 
 import requests
 
@@ -166,6 +167,9 @@ def _fetch_yahoo(ticker, log, max_429_retry=2):
                 prev = spark[-2]['value'] if len(spark) >= 2 else None
                 if prev in (None, 0):
                     prev = meta.get('previousClose') or meta.get('chartPreviousClose')
+                # Dec 24 2026: futures compare within one contract month (market_day_change.py).
+                if str(ticker).endswith('=F'):
+                    prev = _futures_previous_close(ticker) or prev
 
                 out = _pack(price, prev, spark, 'Yahoo Finance', ticker, meta.get('currency'))
                 if out:
