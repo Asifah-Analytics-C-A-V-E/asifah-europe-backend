@@ -153,7 +153,7 @@ REDIS_KEY_LATEST     = 'rhetoric:turkey:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:turkey:history'
 REFRESH_INTERVAL_SEC = 6 * 3600
 
-TRACKER_VERSION = '1.9.0'   # Dec 24 2026: only this week's news sets a level; whole words; L3 needs two outlets | 1.8.0 Dec 23 2026: Black Sea & Straits lane (ship strikes, shadow fleet, Montreux; EN/TR queries; black_sea block on the payload, not scored) | 1.7.0 Dec 19 2026: Kurdish-language sources (GDELT Kurmanji + Sorani; Rudaw and Kurdistan24 via Google News; Turkish-language Kurdish-file query) | 1.6.0 Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
+TRACKER_VERSION = '1.9.1'   # Dec 24 2026 (1.9.1): no publisher names; red lines read headlines that name Turkey | 1.9.0 Dec 24 2026: only this week's news sets a level; whole words; L3 needs two outlets | 1.8.0 Dec 23 2026: Black Sea & Straits lane (ship strikes, shadow fleet, Montreux; EN/TR queries; black_sea block on the payload, not scored) | 1.7.0 Dec 19 2026: Kurdish-language sources (GDELT Kurmanji + Sorani; Rudaw and Kurdistan24 via Google News; Turkish-language Kurdish-file query) | 1.6.0 Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Turkey/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -1035,10 +1035,13 @@ def _fetch_all_articles():
 # ============================================================
 
 def _score_article_for_actor(article, actor_def):
+    # Dec 24 2026 (correction): the headline without the publisher's name, the
+    # description, and the link's PATH (not its site), so "... - Turkish Minute"
+    # or turkishminute.com never puts a story on Turkey.
+    from urllib.parse import urlparse
     text = ' '.join([
-        (article.get('title') or '').lower(),
-        (article.get('description') or '').lower(),
-        (article.get('url') or '').lower().replace('-', ' ').replace('_', ' '),
+        _ER.match_text(article).lower(),
+        urlparse(article.get('url') or '').path.lower().replace('-', ' ').replace('_', ' '),
     ])
     hits = sum(1 for kw in actor_def['keywords'] if _ER.phrase_in(kw.lower(), text))
     return hits

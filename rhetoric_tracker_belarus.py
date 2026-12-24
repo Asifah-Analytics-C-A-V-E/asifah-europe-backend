@@ -155,7 +155,7 @@ REDIS_KEY_LATEST     = 'rhetoric:belarus:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:belarus:history'
 REFRESH_INTERVAL_SEC = 6 * 3600   # 6h
 
-TRACKER_VERSION = '1.4.0'   # Dec 24 2026: only this week's news sets a level; whole words; volume alone stops at L2 | 1.3.0 Dec 23 2026: spoke:russia:belarus with gated level; balloon/drone keywords | 1.2.0 Oct 4 2026: feed roster repair
+TRACKER_VERSION = '1.4.1'   # Dec 24 2026 (1.4.1): no publisher names; only a headline naming Belarus lights a Russia-spoke thread; swaps excluded | 1.4.0 Dec 24 2026: only this week's news sets a level; whole words; volume alone stops at L2 | 1.3.0 Dec 23 2026: spoke:russia:belarus with gated level; balloon/drone keywords | 1.2.0 Oct 4 2026: feed roster repair
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Belarus/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -817,10 +817,9 @@ def _fetch_all_articles():
 
 def _score_article_for_actor(article, actor_def):
     """How strongly does this article relate to a given actor?"""
-    text = ' '.join([
-        (article.get('title') or '').lower(),
-        (article.get('description') or '').lower(),
-    ])
+    # Dec 24 2026 (correction): headline without the publisher's name, plus the
+    # description, so "... - Belarus Today" never puts a story on Belarus.
+    text = _ER.match_text(article).lower()
     if not text.strip():
         return 0
     matches = 0
@@ -936,6 +935,11 @@ _BELARUS_SPOKE_RX = re.compile(
     r'\u043b\u0443\u043a\u0430\u0448\u0435\u043d\u043a\w*|baltarus\w*|baltkrievij\w*)', re.I)
 _BELARUS_RELATIONSHIP = ('Aligned force multiplier: Russian troops and nuclear-capable weapons on '
                          'Belarusian soil, and a border Minsk uses against Poland and Lithuania.')
+# Dec 24 2026 (correction): Russia and Ukraine swap prisoners and the fallen on
+# the Belarusian border; that is the war, not Belarusian pressure on anyone.
+_BELARUS_NOT_PRESSURE = re.compile(
+    r'\b(prisoner swaps?|prisoner exchanges?|exchange of prisoners|pows?|swap\w*|fallen soldiers|'
+    r'bodies of|repatriat\w*)\b', re.I)
 _BELARUS_WHY = ('Belarus lets Russia press NATO from a second direction, through troops and '
                 'missiles based there, migrants and balloons pushed across, and the Suwalki Gap.')
 
@@ -949,7 +953,10 @@ def _write_russia_spoke(result, articles, telegram, bluesky):
             'belarus', 'Belarus', list(articles or []) + list(telegram or []) + list(bluesky or []),
             _BELARUS_SPOKE_RX, 'aligned_multiplier', _BELARUS_RELATIONSHIP, _BELARUS_WHY,
             thin_read=not result.get('any_source_sensed', True),
-            source='rhetoric_tracker_belarus', version=TRACKER_VERSION)
+            source='rhetoric_tracker_belarus', version=TRACKER_VERSION,
+            # Dec 24 2026 (correction): only a story whose HEADLINE names Belarus
+            # lights a thread (the L3+ path); no publisher names; no swaps.
+            headline_rule=True, exclude_rx=_BELARUS_NOT_PRESSURE)
         _write_front_spoke(spoke)
         return spoke
     except Exception as e:

@@ -501,7 +501,11 @@ def _fetch_rss(url, timeout=10):
                     published_iso = ''
             out.append({
                 'title': title, 'url': link, 'source': src or 'RSS',
-                'published': published_iso, 'body': f"{title} {desc}",
+                # Dec 24 2026 (correction): the body that keywords are matched
+                # against is the headline without the publisher's name plus the
+                # description ("... - Greek Reporter" is not a Greek story).
+                'published': published_iso,
+                'body': _ER.match_text({'title': title, 'description': desc}),
             })
     except Exception as e:
         print(f"[Greece Rhetoric] RSS error ({url[:50]}): {str(e)[:60]}")
@@ -525,7 +529,7 @@ def _fetch_gdelt(query, lang='eng', days=5, timeout=15):
                 'url': art.get('url', ''),
                 'source': art.get('domain', 'GDELT'),
                 'published': art.get('seendate', ''),
-                'body': title,
+                'body': _ER.match_text({'title': title}),   # Dec 24 2026: no publisher name
             })
     except Exception as e:
         print(f"[Greece Rhetoric] GDELT error ({query[:30]}): {str(e)[:60]}")
@@ -1018,7 +1022,7 @@ def run_greece_rhetoric_scan(days=5):
     result = {
         'success':               True,
         'theatre':               'Greece',
-        'version':               '1.3.0',   # Dec 24 2026: only this week's news; whole words; volume stops at L2 | 1.2.0 Dec 19 2026: Greek-language Google News per vector + GDELT Greek
+        'version':               '1.3.1',   # Dec 24 2026 (1.3.1): no publisher names in the matched text | 1.3.0 Dec 24 2026: only this week's news; whole words; volume stops at L2 | 1.2.0 Dec 19 2026: Greek-language Google News per vector + GDELT Greek
         'timestamp':             now,
         'scanned_at':            now,
         'scan_duration_seconds': elapsed,
