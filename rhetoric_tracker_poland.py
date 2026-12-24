@@ -815,6 +815,8 @@ def run_poland_rhetoric_scan(force=False):
     try:
         import us_spoke_countries
         us_spoke_countries.run('poland', articles)
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'poland', articles)
     except Exception as _us_err:
         print(f"[US spokes] poland skipped: {str(_us_err)[:80]}")
     print(f'[Poland Rhetoric] Articles: {len(articles)} '
