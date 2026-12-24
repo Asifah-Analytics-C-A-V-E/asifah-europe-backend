@@ -119,13 +119,14 @@ from email.utils import parsedate_to_datetime
 from flask import jsonify, request
 
 from europe_feeds import gnews_url, fetch_rss_items, user_agent
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 
 try:
     from gdelt_gateway import gdelt_fetch_probed as _gw_fetch_probed
 except Exception:
     _gw_fetch_probed = None
 
-TRACKER_VERSION = '1.6.0'
+TRACKER_VERSION = '1.7.0'   # Dec 24 2026: only this week's news sets a level; whole words; two outlets for L3+
 LAST_SENSING = {}
 _last_force = {'ts': 0.0}
 FORCE_MIN_INTERVAL = 600
@@ -1808,7 +1809,7 @@ def _parse_pub_date(pub_str):
 def _fetch_rss(url, source_name, weight=0.85, max_items=20):
     articles = []
     try:
-        resp = requests.get(url, timeout=(5, 12),
+        resp = requests.get(_ER.fresh_url(url), timeout=(5, 12),
                             headers={'User-Agent': user_agent('Russia')})
         if resp.status_code != 200:
             print(f"[Russia RSS] {source_name}: HTTP {resp.status_code}")
@@ -1955,7 +1956,7 @@ def _fetch_all_articles():
         try:
             if 'news.google.com' in src['url']:
                 LAST_SENSING['gnews']['attempted'] += 1
-                got, ok = fetch_rss_items(src['url'], 'Russia', max_items=20)
+                got, ok = fetch_rss_items(_ER.fresh_url(src['url']), 'Russia', max_items=20)
                 LAST_SENSING['gnews']['ok'] += 1 if ok else 0
                 fetched = _gnews_to_russia(got, src.get('weight', 1.0))
                 LAST_SENSING['gnews']['items'] += len(fetched)
@@ -2005,6 +2006,9 @@ def _fetch_all_articles():
             unique.append(art)
 
     print(f"[Russia Rhetoric] After dedup: {len(unique)} articles")
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, _recency = _ER.fresh(unique, 'Russia Rhetoric')
+    LAST_SENSING['recency'] = _recency
     g = LAST_SENSING.get('gdelt') or {}
     LAST_SENSING['any_sensed'] = bool((LAST_SENSING.get('rss') or {}).get('ok') or
                                       (LAST_SENSING.get('gnews') or {}).get('ok') or g.get('sensed'))
@@ -2023,10 +2027,10 @@ def _score_article_for_actor(article, actor_key, actor_def):
     text  = f"{title} {desc}"
 
     for kw in actor_def.get('keywords', []):
-        if kw.lower() in text:
+        if _ER.phrase_in(kw.lower(), text):
             # Check tripwires first
             for tw in actor_def.get('tripwires', []):
-                if tw.lower() in text:
+                if _ER.phrase_in(tw.lower(), text):
                     return 4, tw
             return 1, kw
     return 0, None
@@ -2042,7 +2046,7 @@ def _score_vector(articles, trigger_dict):
         text  = f"{title} {desc}"
         for level in sorted(trigger_dict.keys(), reverse=True):
             for phrase in trigger_dict[level]:
-                if phrase.lower() in text:
+                if _ER.phrase_in(phrase.lower(), text):
                     if level > max_level:
                         max_level = level
                         trigger   = phrase
@@ -2054,14 +2058,40 @@ VECTOR_EVIDENCE = {}        # {vector: {'level', 'phrase', 'outlets', 'source'}}
 COOCCURRENCE_REPORT = {}    # europe_signal_matcher report -- last scan
 
 
+def _corroborated_vector(articles, trigger_dict, context=None):
+    """europe_signal_matcher.corroborated_vector, word for word, except that a
+    phrase must appear as whole words (Dec 24 2026, the shared evidence rule).
+    -> (level, phrase, outlets_at_level). L3+ needs 2 outlets at that level."""
+    per, phrase_at, outlets_at = {}, {}, {}
+    for a in articles or []:
+        if not isinstance(a, dict):
+            continue
+        text = f"{a.get('title') or ''} {a.get('description') or ''}".lower()
+        for level in sorted(trigger_dict, reverse=True):
+            hit = next((p for p in trigger_dict[level] if _ER.phrase_in(p.lower(), text)), None)
+            if not hit:
+                continue
+            if context and level in context:
+                if not any(_ER.phrase_in(t.lower(), text) for t in context[level]):
+                    continue
+            o = _ER.outlet_of(a)
+            if level > per.get(o, 0):
+                per[o] = level
+            phrase_at.setdefault(level, hit)
+            outlets_at.setdefault(level, set()).add(o)
+            break
+    L = _ER.corroborated_level(per)
+    phrase = phrase_at.get(L)
+    if L and phrase is None:
+        phrase = next((phrase_at[x] for x in sorted(phrase_at, reverse=True) if x >= L), None)
+    n = len({o for lv, os_ in outlets_at.items() if lv >= L for o in os_}) if L else 0
+    return L, phrase, n
+
+
 def _score_vector_c(articles, trigger_dict, name, context=None):
-    """_score_vector under the corroboration rule (Nov 3 2026). Falls back to the
-    old single-article read only if the matcher is missing."""
-    if not _eu_corroborated:
-        lvl, trig = _score_vector(articles, trigger_dict)
-        VECTOR_EVIDENCE[name] = {'level': lvl, 'phrase': trig, 'outlets': None, 'source': 'literal_uncorroborated'}
-        return lvl, trig
-    lvl, phrase, n = _eu_corroborated(articles, trigger_dict, context)
+    """_score_vector under the corroboration rule (Nov 3 2026). Dec 24 2026:
+    whole words, and the two-outlet rule no longer depends on the matcher."""
+    lvl, phrase, n = _corroborated_vector(articles, trigger_dict, context)
     raw, _ = _score_vector(articles, trigger_dict)
     VECTOR_EVIDENCE[name] = {'level': lvl, 'phrase': phrase, 'outlets': n, 'source': 'literal',
                              'held_back_from': raw if raw > lvl else None}
@@ -2089,6 +2119,22 @@ def _classify_articles(articles):
                 if level > max_level:
                     max_level   = level
                     max_trigger = trigger
+
+        # Dec 24 2026, the shared evidence rule: one story never sets L3+. A
+        # tripwire puts the actor at L4 only when two outlets carry that phrase
+        # this week; otherwise it is held where two outlets agree (at most L2).
+        raw_level = max_level
+        max_level = _ER.hold_to_evidence(max_level, [
+            {'level': a['escalation_level'], 'title': a.get('title'), 'source': a.get('source'),
+             'url': a.get('url')} for a in matched])
+        for tw in actor_def.get('tripwires', []):
+            if len(_ER.tripwire_outlets(tw, matched)) >= 2:
+                max_level = max(max_level, 4)
+                max_trigger = tw
+                break
+        if max_level < raw_level:
+            max_trigger = next((a['trigger_phrase'] for a in matched
+                                if a['escalation_level'] <= max_level), None)
 
         matched.sort(key=lambda x: (
             -x.get('escalation_level', 0),
@@ -2211,6 +2257,7 @@ def _score_russia_regime_signals(articles):
         'yuan_settlement': RUSSIA_YUAN_SETTLEMENT_TRIGGERS,
     }
     scores = {dim: 0 for dim in dimensions}
+    per_outlet = {dim: {} for dim in dimensions}
 
     for article in articles:
         title = (article.get('title', '') or '').lower()
@@ -2221,10 +2268,14 @@ def _score_russia_regime_signals(articles):
             # Find highest level matched in this article for this dimension
             for level in range(5, 0, -1):
                 phrases = ladder.get(level, [])
-                if any(phrase.lower() in text for phrase in phrases):
-                    if level > scores[dim]:
-                        scores[dim] = level
+                if any(_ER.phrase_in(phrase.lower(), text) for phrase in phrases):
+                    o = _ER.outlet_of(article)
+                    per_outlet[dim][o] = max(level, per_outlet[dim].get(o, 0))
                     break
+
+    # Dec 24 2026, the shared evidence rule: L3+ needs two outlets at that level.
+    for dim in dimensions:
+        scores[dim] = _ER.corroborated_level(per_outlet[dim])
 
     scores['max'] = max(scores.values()) if scores else 0
     scores['active_count'] = sum(1 for dim in dimensions if scores[dim] >= 3)

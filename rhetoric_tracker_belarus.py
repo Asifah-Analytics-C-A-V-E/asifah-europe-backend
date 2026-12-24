@@ -117,6 +117,7 @@ import time
 import threading
 import requests
 import feedparser
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 from datetime import datetime, timezone
 from flask import jsonify, request
 
@@ -154,7 +155,7 @@ REDIS_KEY_LATEST     = 'rhetoric:belarus:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:belarus:history'
 REFRESH_INTERVAL_SEC = 6 * 3600   # 6h
 
-TRACKER_VERSION = '1.3.0'   # Dec 23 2026: spoke:russia:belarus with gated level; balloon/drone keywords | 1.2.0 Oct 4 2026: feed roster repair
+TRACKER_VERSION = '1.4.0'   # Dec 24 2026: only this week's news sets a level; whole words; volume alone stops at L2 | 1.3.0 Dec 23 2026: spoke:russia:belarus with gated level; balloon/drone keywords | 1.2.0 Oct 4 2026: feed roster repair
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Belarus/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -521,7 +522,7 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20, language='eng'):
     """
     out = []
     try:
-        r = requests.get(url, headers={'User-Agent': TRACKER_USER_AGENT}, timeout=12)
+        r = requests.get(_ER.fresh_url(url), headers={'User-Agent': TRACKER_USER_AGENT}, timeout=12)
         if r.status_code != 200:
             print(f'[Belarus RSS] {source_name}: HTTP {r.status_code} -- feed not read')
             return out
@@ -798,6 +799,8 @@ def _fetch_all_articles():
         if u and u not in seen:
             seen.add(u)
             unique.append(a)
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, sensing['recency'] = _ER.fresh(unique, 'Belarus Rhetoric')
 
     sensing['any_sensed'] = bool(
         sensing['rss']['ok'] or sensing['gdelt']['sensed']
@@ -822,7 +825,7 @@ def _score_article_for_actor(article, actor_def):
         return 0
     matches = 0
     for kw in actor_def.get('keywords', []):
-        if kw.lower() in text:
+        if _ER.phrase_in(kw.lower(), text):
             matches += 1
     return matches
 
@@ -1170,6 +1173,16 @@ def run_belarus_rhetoric_scan(force=False):
 
     # v1.3.0: Russia-wheel spoke first, so the payload and fingerprint carry it
     result['russia_spoke'] = _write_russia_spoke(result, articles, telegram_messages, bluesky_signals)
+
+    # Dec 24 2026, the shared evidence rule: article volume alone stops at L2.
+    # The Europe BLUF reads this alert word as a level (critical = L4), and the
+    # word comes from article volume, so 'critical' needs the two-outlet Russia
+    # spoke read (russia_front_spokes) at L4 to stand; otherwise it reads 'high'.
+    result['alert_level_raw'] = alert
+    if alert == 'critical' and int((result['russia_spoke'] or {}).get('level') or 0) < 4:
+        result['alert_level'] = alert = 'high'
+        result['alert_cap_note'] = ('Volume alone read CRITICAL; held at HIGH because no '
+                                    'two-outlet Russia-Belarus thread is at L4.')
 
     # Persist
     _redis_set(REDIS_KEY_LATEST, result)
