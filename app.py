@@ -24,6 +24,11 @@ v1.1.0 — Added in-memory response caching + background refresh thread
 © 2026 Asifah Analytics. All rights reserved.
 """
 
+# If a compiled library ever crashes the process, print which line of ours was
+# running, on every thread, to the log. Costs nothing until then.
+import faulthandler
+faulthandler.enable()
+
 from flask import Flask, jsonify, request
 from flask_cors import cross_origin   # CORS headers are set in the after_request hook
 import requests
