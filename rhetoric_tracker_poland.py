@@ -410,6 +410,65 @@ _POLAND_SPOKE_RX = re.compile(
     r'\b(poland|polish|warsaw|warszaw\w*|polsk\w*|polsc\w*|rzesz[o\u00f3]w\w*|nawrocki|tusk|'
     r'\u043f\u043e\u043b\u044c\u0448\w*)', re.I)
 
+# Dec 24 2026 (the shared evidence rule, the act path): ONE concrete event this
+# week, carried by two different news outlets, earns Poland L3 by itself:
+#   * sabotage stopped or answered by the state -- an arrest, a detention, a
+#     charge, a foiled plot ("Poland says it foiled planned Russian arson
+#     attack", "Polish authorities arrest four for alleged sabotage"); or
+#   * a drone, missile or other object breaching Polish airspace.
+# Read from the HEADLINE without the publisher's name (it must name Poland),
+# with the description for the arrest or breach words. Talk ("warns of
+# sabotage", "will expand drone detection") never counts. Counts of stories
+# still stop at L2; this is the event path. Social posts are not outlets.
+_POLAND_HEAD_RX = re.compile(r'\b(poland|polish|poles|warsaw|gdansk|gda\u0144sk|rzeszow|rzesz\u00f3w|polska|polsk\w*)\b', re.I)
+_SABOTAGE_RX = re.compile(r'\b(sabotage\w*|saboteurs?|arson\w*|sabota\w*|dywersj\w*|podpal\w*|'
+                          r'diversion(?:ary)? act\w*)\b', re.I)
+_STATE_ACTION_RX = re.compile(r'\b(arrest\w*|detain\w*|detention|charg(?:e|es|ed|ing)|indict\w*|foil\w*|'
+                              r'thwart\w*|zatrzym\w*|areszt\w*|zarzut\w*|udaremni\w*)\b', re.I)
+_AIR_OBJECT_RX = re.compile(r'\b(drones?|missiles?|rockets?|balloons?|aircraft|object|dron\w*|rakiet\w*)\b', re.I)
+_AIR_BREACH_RX = re.compile(r'\b(violat\w* (?:polish )?airspace|airspace violation\w*|entered (?:polish )?airspace|'
+                            r'into (?:polish )?airspace|incursion\w*|crossed into poland|shot down over poland|'
+                            r'crashed in poland|fell (?:in|on) poland|landed in poland|naruszeni\w* przestrzeni|'
+                            r'wlecia\w*)\b', re.I)
+_WORDS_ONLY_RX = re.compile(r'\b(warns?|warning|threat\w*|could|would|may|might|plans? to|will|expand\w*|'
+                            r'exercise\w*|drills?)\b', re.I)
+
+
+def _poland_event(articles):
+    """{'kind', 'outlets', 'evidence', 'reason'} for the strongest concrete event
+    carried by two or more news outlets this week, or None."""
+    found = {'sabotage': {}, 'airspace': {}}
+    for a in articles or []:
+        try:
+            head = _ER.headline_of(a)
+            text = _ER.match_text(a, fields=('description', 'summary'))
+        except Exception:
+            continue
+        if not head or not _POLAND_HEAD_RX.search(head) or _WORDS_ONLY_RX.search(head):
+            continue
+        kind = None
+        if _SABOTAGE_RX.search(head) and _STATE_ACTION_RX.search(text):
+            kind = 'sabotage'
+        elif _AIR_OBJECT_RX.search(head) and _AIR_BREACH_RX.search(text):
+            kind = 'airspace'
+        if not kind:
+            continue
+        outlet = _ER.outlet_of(a)
+        if outlet == 'unknown' or outlet in found[kind]:
+            continue
+        found[kind][outlet] = {'title': head[:180], 'outlet': outlet,
+                               'url': a.get('url') or a.get('link') or ''}
+    for kind in ('airspace', 'sabotage'):
+        if len(found[kind]) >= 2:
+            ev = list(found[kind].values())[:4]
+            reason = ('Poland is at L3, a confrontation posture. ' +
+                      ('A drone or other object entered Polish airspace this week.' if kind == 'airspace' else
+                       'Poland stopped a Russian sabotage plot this week and arrested or charged suspects.') +
+                      ' Two or more news outlets report it.')
+            return {'kind': kind, 'outlets': len(found[kind]), 'evidence': ev, 'reason': reason}
+    return None
+
+
 try:
     from russia_front_spokes import build_spoke as _build_front_spoke, write_spoke as _write_front_spoke
     FRONT_SPOKES = True
@@ -996,6 +1055,19 @@ def run_poland_rhetoric_scan(force=False):
             _cap = 3     # casualty rung: needs two outlets in the interpreter
         _v['level_volume'] = _raw
         _v['level'] = min(_raw, _cap)
+        # Dec 24 2026, the act path: one concrete event on two news outlets this
+        # week (sabotage with an arrest, charge or foiled plot; an airspace
+        # breach) earns L3 by itself, whatever the story count says.
+        if _vk == 'hybrid_tempo':
+            try:
+                _event = _poland_event(articles)
+            except Exception as _ev_err:
+                _event = None
+                print(f"[Poland Rhetoric] event check skipped: {str(_ev_err)[:80]}")
+            if _event:
+                _v['level'] = max(_v['level'], 3)
+                _v['event'] = _event
+                result['level_reason'] = _event['reason']
 
     # v1.3.0: Russia-wheel spoke first, so the payload and fingerprint carry it
     result['russia_spoke'] = _write_russia_spoke(result, articles, telegram, bluesky)
