@@ -28,12 +28,13 @@ THE SO WHAT (why Finland matters)
             is shooting objects out of its sky. What does Russia do with a
             neighbour that no longer bends?
 
-ACTORS (6) -> VECTORS (6)
+ACTORS (7) -> VECTORS (7)
   governance  government_president
   airspace    airspace_drones
   gulf        gulf_of_finland
   border      eastern_border
   hybrid      russian_hybrid
+  arctic      arctic_lapland   (Rachel, Dec 24 2026: the Arctic is its own area, not folded into NATO)
   nato        nato_anchor
 
 LEVEL RULES (engine + russia_front_spokes, the house rule)
@@ -48,11 +49,12 @@ LANGUAGES: English and Finnish (Google News + GDELT), plus Russian on Google
 News for how Moscow frames it. Articles stay in their original language.
 
 Dated facts (Dated Dec 23 2026; re-verify ~Feb 2027):
-  * 23 Dec 2026: object shot down near Pihtipudas (Havukkamaki), central
-    Finland, at about 11:55; Air Force commander Maj. Gen. Timo Herranen:
-    radar showed it crossing the eastern border; drone or missile not yet
-    confirmed; Stubb: "War is being waged close to our borders" (Euronews,
-    UNN, Storm Media, 23 Dec 2026).
+  * 23 Dec 2026: object crossed the eastern border at 11:18 and was shot down
+    near Pihtipudas (Havukkamaki), central Finland, at about 11:55 by F/A-18s;
+    type (drone or missile) and origin unconfirmed as of 24 Dec; Border Guard
+    preliminary investigation, contacted Russia's border service; Defence
+    Forces: "no military threat to Finland"; Stubb: "War is being waged close
+    to our borders" (Yle, Euronews, UNN, Xinhua, 23-24 Dec 2026).
   * 26 Nov 2026: border closure extended from 1 Dec 2026 to 31 Dec 2028
     (The Moscow Times).
   * 21 Nov 2026: Sparta II hit by drones west of Gogland; Finland said Ukraine
@@ -64,6 +66,10 @@ Dated facts (Dated Dec 23 2026; re-verify ~Feb 2027):
   * NATO Forward Land Forces Finland began 6 Jun 2026, Sweden-led, staff in
     Rovaniemi; first drill with Finnish troops (Lapland Steel) Dec 2026.
   * Election: 18 Apr 2027.
+  * Four of the eleven new US Coast Guard Arctic Security Cutters are being
+    built in Finland (Rauma, Helsinki), first deliveries due 2028 (gCaptain).
+  * Russia reports a record of more than 44 million tonnes on the Northern Sea
+    Route in 2026 (TASS citing the Russian government, 23 Dec 2026).
 
 Asifah does not make its own predictions. This tracker reads what open
 sources report, to help inform geopolitical analysts.
@@ -175,14 +181,32 @@ ACTORS = {
             ('cyber_attack_fi', 3, ['cyber attack on finnish', 'russian hackers finland', 'kyberhyokkays']),
         ],
     },
+    'arctic_lapland': {
+        'name': 'The Arctic: Lapland, Kola & the Sea Routes', 'flag': '🧊', 'icon': '🧊', 'vector': 'arctic',
+        'role': 'Finnish Lapland next to the Kola Peninsula, home of Russia\'s Northern Fleet and its sea-based nuclear '
+                'forces; NATO\'s forward land force (Sweden-led, staff in Rovaniemi); Russia\'s Northern Sea Route; Finland\'s '
+                'icebreaker yards, now building cutters for the US Coast Guard',
+        'baseline': 6,
+        'keywords': ['arctic', 'arktinen', 'arktis', 'lapland', 'lappi', 'rovaniemi', 'kola', 'kola peninsula', 'murmansk',
+                     'northern fleet', 'severomorsk', 'pechenga', 'salla', 'ivalo', 'kuusamo', 'icebreaker', 'jaanmurtaja',
+                     'arctic security cutter', 'northern sea route', 'koillisvayla', 'forward land forces', 'boden',
+                     'barents', 'high north', 'арктика', 'кольский', 'северный флот', 'севморпуть'],
+        'requires_any': _FI_CONTEXT,
+        'tripwires': [
+            ('kola_buildup', 2, ['troops near lapland', 'new russian base near finland', 'buildup on the kola peninsula',
+                                 'russian forces near salla', 'russia reinforces kola']),
+            ('arctic_incident_fi', 3, ['incident in lapland', 'russian aircraft over lapland', 'drone over lapland',
+                                      'airspace violation in lapland']),
+            ('flf_reinforced', 1, ['forward land forces finland expands', 'allied troops to lapland', 'nato force in lapland grows']),
+        ],
+    },
     'nato_anchor': {
         'name': 'NATO & the US', 'flag': '🛡️', 'icon': '🤝', 'vector': 'nato',
-        'role': 'NATO Forward Land Forces Finland (Sweden-led, staff in Rovaniemi, since June 2026), the US defence '
-                'cooperation agreement, Article 4, Arctic exercises; Finland\'s own wartime army',
+        'role': 'The US defence cooperation agreement, allied air defence, Article 4; Finland\'s own wartime army '
+                '(the Arctic land force sits in the Arctic area)',
         'baseline': 6,
-        'keywords': ['nato', 'forward land forces', 'flf finland', 'rovaniemi', 'boden', 'article 4', 'dca', 'us troops',
-                     'lapland steel', 'eastern flank', 'arctic', 'kola', 'northern fleet', 'puolustusvoimat',
-                     'defence forces', 'conscription'],
+        'keywords': ['nato', 'article 4', 'dca', 'defence cooperation agreement', 'us troops', 'eastern flank',
+                     'eastern flank watch', 'puolustusvoimat', 'defence forces', 'conscription', 'reservists', 'f-35'],
         'requires_any': _FI_CONTEXT,
         'tripwires': [
             ('article4_fi', 3, ['finland requests article 4', 'article 4 consultations', 'invokes article 4']),
@@ -203,7 +227,9 @@ VECTORS = {
                'actors': ['eastern_border']},
     'hybrid': {'name': 'Russia inside Finland', 'plain': 'sabotage, spying, cyber attacks and interference',
                'actors': ['russian_hybrid']},
-    'nato': {'name': 'NATO & the US', 'plain': 'allied forces, the US agreement and the Arctic', 'actors': ['nato_anchor']},
+    'arctic': {'name': 'The Arctic: Lapland, Kola & the Sea Routes', 'plain': 'Lapland, the Kola Peninsula and Arctic shipping',
+               'actors': ['arctic_lapland']},
+    'nato': {'name': 'NATO & the US', 'plain': 'the US agreement, allied air defence and Article 4', 'actors': ['nato_anchor']},
 }
 
 RED_LINES = [
@@ -266,9 +292,18 @@ MEANINGS = {
                   'was cut in December 2024.'),
         'not_implied': 'A warning in an annual report is not an attack.',
     },
+    'arctic': {
+        'plain': ('Finnish Lapland borders the Kola Peninsula, home of Russia\'s Northern Fleet and its sea-based nuclear '
+                  'forces. NATO\'s forward land force for Finland, led by Sweden from Boden with staff in Rovaniemi, began in '
+                  'June 2026 and first drilled with Finnish troops in Lapland in December.'),
+        'global': ('The Arctic is the Suez backup on the chokepoint wheel: Russia reports record cargo on its Northern Sea '
+                   'Route in 2026, and Finland\'s yards are building four of the US Coast Guard\'s eleven new Arctic cutters. '
+                   'Lapland is where NATO\'s land frontier meets Russia\'s nuclear bastion.'),
+        'not_implied': 'Arctic exercises and routine Russian drills on Kola are not escalation.',
+    },
     'nato': {
-        'plain': ('Finland joined NATO in 2023. NATO\'s forward land force for Finland, led by Sweden from Boden with staff '
-                  'in Rovaniemi, began in June 2026. Finnish Lapland borders the Kola Peninsula, home of Russia\'s Northern Fleet.'),
+        'plain': ('Finland joined NATO in 2023 and has a defence cooperation agreement with the US. It keeps one of Europe\'s '
+                  'largest wartime armies through conscription.'),
         'global': 'Finland\'s border is half of NATO\'s land frontier with Russia.',
         'not_implied': 'Exercises and routine rotations are not escalation.',
     },
@@ -296,6 +331,9 @@ TRIPWIRE_PLAIN = {
     'article4_fi': ('Finland asking for NATO Article 4 consultations', 'diplomatic'),
     'nato_reinforcement_fi': ('more allied forces for Finland', 'diplomatic'),
     'us_presence_cut_fi': ('US forces being cut in Finland', 'diplomatic'),
+    'kola_buildup': ('Russian forces building up on the Kola Peninsula near Lapland', 'kinetic'),
+    'arctic_incident_fi': ('an incident over or in Lapland', 'kinetic'),
+    'flf_reinforced': ('more allied troops for the Arctic land force', 'diplomatic'),
 }
 
 TRIPWIRE_MEANING = {
@@ -305,7 +343,7 @@ TRIPWIRE_MEANING = {
     'russian_naval_escort': 'gulf', 'migrant_push_fi': 'border', 'border_incident_fi': 'border',
     'russian_buildup_fi': 'border', 'sabotage_foiled_fi': 'hybrid', 'sabotage_carried_out_fi': 'hybrid',
     'spy_arrest_fi': 'hybrid', 'cyber_attack_fi': 'hybrid', 'article4_fi': 'nato', 'nato_reinforcement_fi': 'nato',
-    'us_presence_cut_fi': 'nato',
+    'us_presence_cut_fi': 'nato', 'kola_buildup': 'arctic', 'arctic_incident_fi': 'arctic', 'flf_reinforced': 'arctic',
 }
 
 SO_WHAT_RULES = [
@@ -331,6 +369,7 @@ VECTOR_SO_WHAT = {
     'airspace': (3.2, 'Reporting on drones and objects over Finland is busier than usual. ' + MEANINGS['airspace']['not_implied']),
     'gulf': (3.2, 'Reporting on the Gulf of Finland is up. ' + MEANINGS['gulf']['global']),
     'border': (3.0, 'Reporting on the eastern border is up. ' + MEANINGS['border']['not_implied']),
+    'arctic': (3.0, 'Reporting on Lapland and the Arctic is up. ' + MEANINGS['arctic']['global']),
 }
 STANDING_SO_WHAT = [
     'What the 23 December 2026 shoot-down means: the Air Force commander believes it was the first time Finland fired on '
@@ -340,7 +379,8 @@ STANDING_SO_WHAT = [
     '1939-44. Moscow claims no Finnish land today, but it re-created its Leningrad Military District in 2024, citing '
     'Finland joining NATO.',
     'Why Finland matters to everyone else: its border is half of NATO\'s land frontier with Russia, the Gulf of Finland is '
-    'Russia\'s main Baltic oil route, and Lapland faces the Kola Peninsula, home of Russia\'s Northern Fleet.',
+    'Russia\'s main Baltic oil route, and Lapland faces the Kola Peninsula, home of Russia\'s Northern Fleet and its '
+    'sea-based nuclear forces.',
 ]
 
 _FI_SPOKE_RX = re.compile(
@@ -375,6 +415,7 @@ CONFIG = {
         ('Finland Russia', 'en-US', 'US'), ('Finland drone OR airspace OR "shot down"', 'en-US', 'US'),
         ('Gulf of Finland ship OR tanker OR cable', 'en-US', 'US'), ('Finland border Russia migrants OR closure', 'en-US', 'US'),
         ('Finland NATO Rovaniemi OR "forward land forces"', 'en-US', 'US'),
+        ('Lapland OR Kola Finland Arctic Russia', 'en-US', 'US'),
         ('site:yle.fi Russia OR drone OR border', 'en-US', 'US'),
         ('Suomi Venäjä drooni', 'fi', 'FI'), ('itäraja Venäjä', 'fi', 'FI'), ('Suomenlahti alus', 'fi', 'FI'),
         ('Финляндия', 'ru', 'RU'),
@@ -401,23 +442,25 @@ CONFIG = {
     'red_lines': RED_LINES, 'green_lines': GREEN_LINES,
     'meanings': MEANINGS, 'tripwire_plain': TRIPWIRE_PLAIN, 'tripwire_meaning': TRIPWIRE_MEANING,
     'actor_meaning': {'government_president': 'governance', 'airspace_drones': 'airspace', 'gulf_of_finland': 'gulf',
-                      'eastern_border': 'border', 'russian_hybrid': 'hybrid', 'nato_anchor': 'nato'},
+                      'eastern_border': 'border', 'russian_hybrid': 'hybrid', 'arctic_lapland': 'arctic',
+                      'nato_anchor': 'nato'},
     'vector_pressure': {'governance': 'governance', 'airspace': 'kinetic', 'gulf': 'kinetic', 'border': 'kinetic',
-                        'hybrid': 'kinetic', 'nato': 'diplomatic'},
+                        'hybrid': 'kinetic', 'arctic': 'kinetic', 'nato': 'diplomatic'},
     'so_what_rules': SO_WHAT_RULES, 'vector_so_what': VECTOR_SO_WHAT, 'standing_so_what': STANDING_SO_WHAT,
     'quiet_so_what': ('Finland reads quiet this cycle. What would change that: another object shot down, a cable cut in '
                       'the Gulf of Finland, an incident on the land border, or a request for NATO Article 4 consultations.'),
     'background': MEANINGS['airspace']['plain'],
     'spokes': [
         ('us', 'nato_anchor', 'guarantor_ally',
-         'A defence cooperation agreement with the US and NATO\'s forward land force make Finland the alliance\'s '
-         'northern anchor on Russia\'s border.'),
+         'A defence cooperation agreement with the US, and Finnish yards building US Coast Guard Arctic cutters, make '
+         'Finland the alliance\'s northern anchor on Russia\'s border.'),
     ],
     'spoke_builder': _russia_spoke,
     'hub_names': {'us': 'US', 'russia': 'Russia'},
     'fingerprints': {'finland_shootdown': ['shot_down_fi', 'strike_on_finnish_soil'],
                      'finland_gulf': ['cable_cut_fi', 'ship_struck_gulf', 'russian_naval_escort'],
-                     'finland_border': ['border_incident_fi', 'migrant_push_fi']},
+                     'finland_border': ['border_incident_fi', 'migrant_push_fi'],
+                     'finland_arctic': ['arctic_incident_fi', 'kola_buildup']},
 }
 
 tracker = CountryRhetoricTracker(CONFIG)
