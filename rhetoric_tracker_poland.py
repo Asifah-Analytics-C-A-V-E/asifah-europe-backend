@@ -965,6 +965,15 @@ def run_poland_rhetoric_scan(force=False):
     # v1.3.0: Russia-wheel spoke first, so the payload and fingerprint carry it
     result['russia_spoke'] = _write_russia_spoke(result, articles, telegram, bluesky)
 
+    # Dec 24 2026: a failed scan keeps the last good level (scan_health.py).
+    try:
+        import scan_health
+        import europe_regional_bluf as _erb
+        scan_health.keep_words(result, 'poland', _erb._normalize_tracker_data('poland', result)['levels']['threat'])
+        alert, score = result['alert_level'], result['theatre_score']
+    except Exception as e:
+        print(f'[Poland Rhetoric] scan health skipped: {str(e)[:80]}')
+
     _redis_set(REDIS_KEY_LATEST, result)
     _write_crosstheater_fingerprint(result, interp)
     _redis_lpush_trim(REDIS_KEY_HISTORY, {
