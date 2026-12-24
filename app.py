@@ -685,7 +685,6 @@ def _stored_scan_age(target, days=7):
 
 
 REFRESH_CHECK_SECONDS = 30 * 60      # how often the loop looks for countries that are due
-TRAVEL_ADVISORY_TTL = 24 * 60 * 60   # State Dept advisories change rarely
 
 
 def _refresh_all_caches():
@@ -736,27 +735,7 @@ def _refresh_all_caches():
 
         # (Nov 1 2026) NOTAM and flight refresh live in their own modules.
 
-        # Travel advisories: once a day, stored in Redis so a cold start never
-        # makes a visitor wait on the State Dept API.
-        try:
-            ta = load_threat_cache_redis('travel_advisories', days=1)
-            ta_age = None
-            if isinstance(ta, dict) and ta.get('cached_at'):
-                try:
-                    ta_age = (datetime.now(timezone.utc) - datetime.fromisoformat(ta['cached_at'])).total_seconds()
-                except Exception:
-                    ta_age = None
-            if ta_age is not None and ta_age < TRAVEL_ADVISORY_TTL and ta.get('advisories'):
-                if not cache_get('travel_advisories'):
-                    cache_set('travel_advisories', ta)
-            elif upstash_lock('refresh_lock:europe:travel_advisories', 15 * 60):
-                ta_data = _run_travel_advisory_scan()
-                if ta_data.get('advisories'):
-                    cache_set('travel_advisories', ta_data)
-                    save_threat_cache_redis('travel_advisories', ta_data, days=1)
-                print(f"[Background Refresh] ✓ Travel advisories ({len(ta_data.get('advisories', {}))} countries)")
-        except Exception as e:
-            print(f"[Background Refresh] ✗ Travel advisories failed: {e}")
+        # (Dec 24 2026) Travel advisories refresh in travel_advisories.py.
 
         gc.collect()
         if scanned:
@@ -774,42 +753,14 @@ def start_background_refresh():
 # ========================================
 # U.S. STATE DEPT TRAVEL ADVISORIES
 # ========================================
-TRAVEL_ADVISORY_API = "https://cadataapi.state.gov/api/TravelAdvisories"
-
-TRAVEL_ADVISORY_CODES = {
-    'albania': ['AL'],
-    'belgium': ['BE'],
-    'greenland': ['GL', 'DA'],
-    'ukraine': ['UP'],
-    'russia': ['RS'],
-    'poland': ['PL'],
-    'turkey': ['TU'],
-    'cyprus': ['CY'],
-    'greece': ['GR'],
-    'azerbaijan': ['AJ'],
-    'armenia': ['AM'],
-    'hungary': ['HU'],
-    'belarus': ['BO'],          # State Dept code for Belarus is 'BO'
-    'turkmenistan': ['TX'],     # State Dept code for Turkmenistan is 'TX'
-    'kazakhstan': ['KZ'],       # State Dept code for Kazakhstan is 'KZ'
-    'moldova': ['MD'],          # FIPS 'MD' (matches ISO here, unlike UP/RS/BO).
-                                # Advisory is L2 nationally with an L4 do-not-travel
-                                # carve-out for Transnistria -- the split IS the story.
-    'uk': ['UK'],               # FIPS 'UK' = United Kingdom (ISO is GB). v1.9.2
-    'romania': ['RO'],          # FIPS 'RO' (matches ISO). Dec 23 2026
-    'lithuania': ['LH'],        # FIPS 'LH' (ISO is LT). Dec 23 2026
-    'latvia': ['LG'],           # FIPS 'LG' (ISO is LV). Dec 23 2026
-    'estonia': ['EN'],          # FIPS 'EN' (ISO is EE). Dec 23 2026
-    'bulgaria': ['BU'],         # FIPS 'BU' (ISO is BG). Dec 23 2026
-    'finland': ['FI'],          # FIPS 'FI' (matches ISO). Dec 24 2026
-}
-
-TRAVEL_ADVISORY_LEVELS = {
-    1: {'label': 'Exercise Normal Precautions', 'short': 'Normal Precautions', 'color': '#10b981'},
-    2: {'label': 'Exercise Increased Caution', 'short': 'Increased Caution', 'color': '#f59e0b'},
-    3: {'label': 'Reconsider Travel', 'short': 'Reconsider Travel', 'color': '#f97316'},
-    4: {'label': 'Do Not Travel', 'short': 'Do Not Travel', 'color': '#ef4444'}
-}
+# Dec 24 2026: read by travel_advisories.py -- one background read a day of
+# State's whole list, saved in Redis. No page view ever calls State, and no
+# level is typed in here. To add a country, add its key to this list.
+TRAVEL_ADVISORY_TARGETS = [
+    'albania', 'belgium', 'greenland', 'ukraine', 'russia', 'poland', 'turkey', 'cyprus',
+    'greece', 'azerbaijan', 'armenia', 'hungary', 'belarus', 'turkmenistan', 'kazakhstan',
+    'moldova', 'uk', 'romania', 'lithuania', 'latvia', 'estonia', 'bulgaria', 'finland',
+]
 
 # ========================================
 # SOURCE WEIGHTS — EUROPEAN EDITION
@@ -3978,93 +3929,6 @@ def extract_disruption_reason(text):
     return 'Unspecified disruption'
 
 # ========================================
-# TRAVEL ADVISORY SCAN FUNCTION
-# ========================================
-def _run_travel_advisory_scan():
-    """Fetch all travel advisories from State Dept and extract our targets."""
-    print("[Europe v1.1] Travel Advisories: Fetching from State Dept API...")
-    results = {}
-
-    try:
-        response = requests.get(TRAVEL_ADVISORY_API, timeout=20)
-        if response.status_code != 200:
-            print(f"[Europe v1.1] Travel Advisories: HTTP {response.status_code}")
-            return {'success': False, 'error': f'HTTP {response.status_code}', 'advisories': {}}
-
-        all_advisories = response.json()
-        print(f"[Europe v1.1] Travel Advisories: Got {len(all_advisories)} total advisories")
-
-        for target, codes in TRAVEL_ADVISORY_CODES.items():
-            for advisory in all_advisories:
-                cats = advisory.get('Category', [])
-                if any(code in cats for code in codes):
-                    title = advisory.get('Title', '')
-                    level_match = re.search(r'Level\s+(\d)', title)
-                    level = int(level_match.group(1)) if level_match else None
-                    published = advisory.get('Published', '')
-                    updated = advisory.get('Updated', '')
-                    link = advisory.get('Link', '')
-                    summary_html = advisory.get('Summary', '')
-
-                    # Extract first paragraph as short summary
-                    short_summary = ''
-                    summary_match = re.search(r'<p[^>]*>(.*?)</p>', summary_html, re.DOTALL)
-                    if summary_match:
-                        short_summary = re.sub(r'<[^>]+>', '', summary_match.group(1)).strip()
-
-                    # Detect if recently changed (within last 30 days)
-                    recently_changed = False
-                    change_description = ''
-                    try:
-                        updated_dt = datetime.fromisoformat(updated.replace('Z', '+00:00'))
-                        age_days = (datetime.now(timezone.utc) - updated_dt).days
-                        recently_changed = age_days <= 30
-
-                        change_match = re.search(
-                            r'(advisory level was (?:increased|decreased|raised|lowered|changed).*?\.)',
-                            summary_html, re.IGNORECASE
-                        )
-                        if change_match:
-                            change_description = re.sub(r'<[^>]+>', '', change_match.group(1)).strip()
-                        elif recently_changed:
-                            if 'no change' in summary_html.lower() or 'no changes to the advisory level' in summary_html.lower():
-                                change_description = 'Updated (level unchanged)'
-                            else:
-                                change_description = f'Updated {age_days} day{"s" if age_days != 1 else ""} ago'
-                    except Exception:
-                        pass
-
-                    level_info = TRAVEL_ADVISORY_LEVELS.get(level, {})
-
-                    results[target] = {
-                        'country_code': cats[0] if cats else '',
-                        'title': title,
-                        'level': level,
-                        'level_label': level_info.get('label', 'Unknown'),
-                        'level_short': level_info.get('short', 'Unknown'),
-                        'level_color': level_info.get('color', '#6b7280'),
-                        'published': published,
-                        'updated': updated,
-                        'recently_changed': recently_changed,
-                        'change_description': change_description,
-                        'short_summary': short_summary,
-                        'link': link
-                    }
-                    print(f"[Europe v1.1] Travel Advisory: {target} -> Level {level} ({level_info.get('short', '?')})")
-                    break
-
-    except Exception as e:
-        print(f"[Europe v1.1] Travel Advisories error: {e}")
-        return {'success': False, 'error': str(e), 'advisories': {}}
-
-    return {
-        'success': True,
-        'timestamp': datetime.now(timezone.utc).isoformat(),
-        'advisories': results,
-        'version': f'{EUROPE_BACKEND_VERSION}-europe'
-    }
-
-# ========================================
 # INTERNAL SCAN FUNCTIONS (used by both
 # API endpoints and background refresh)
 # ========================================
@@ -5015,37 +4879,12 @@ def api_europe_dashboard():
 
 
 
-@app.route('/api/europe/travel-advisories', methods=['GET'])
-def api_europe_travel_advisories():
-    """U.S. State Dept Travel Advisories for European targets. Cached 24h."""
-    try:
-        force = (request.args.get('force', 'false').lower() == 'true' and _public_force_allowed(request.path))
+try:
+    from travel_advisories import register_travel_advisories
+    register_travel_advisories(app, '/api/europe/travel-advisories', TRAVEL_ADVISORY_TARGETS, _public_force_allowed)
+except Exception as e:
+    print(f"[Travel Advisories] not registered: {e}")
 
-        if not force:
-            cached = cache_get('travel_advisories')
-            if cached:
-                cached['cached'] = True
-                cached['cache_age_seconds'] = int(cache_age('travel_advisories') or 0)
-                return jsonify(cached)
-            # Redis fallback — survives cold starts
-            redis_cached = load_threat_cache_redis('travel_advisories', days=1)
-            if redis_cached:
-                redis_cached['cached'] = True
-                redis_cached['cache_source'] = 'redis'
-                cache_set('travel_advisories', redis_cached)
-                return jsonify(redis_cached)
-
-        data = _run_travel_advisory_scan()
-        data['cached'] = False
-        if data.get('advisories'):
-            cache_set('travel_advisories', data)
-            save_threat_cache_redis('travel_advisories', data, days=1)
-
-        return jsonify(data)
-
-    except Exception as e:
-        print(f"Error in /api/europe/travel-advisories: {e}")
-        return jsonify({'success': False, 'error': str(e), 'advisories': {}}), 500
 
 @app.route('/api/europe/articles/russia', methods=['GET'])
 def api_europe_articles_russia():
