@@ -1,5 +1,5 @@
 """
-rhetoric_tracker_finland.py -- Finland Rhetoric & Pressure Tracker v1.1.0
+rhetoric_tracker_finland.py -- Finland Rhetoric & Pressure Tracker v1.1.1
 Asifah Analytics -- Europe backend -- built Dec 23 2026 (Russia-front build #4)
 
 Runs on the shared engine (europe_rhetoric_engine.py, as Romania, the Baltics
@@ -98,7 +98,7 @@ import re
 
 from europe_rhetoric_engine import CountryRhetoricTracker
 
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 
 _FI_CONTEXT = ['finland', 'finnish', 'finns', 'helsinki', 'lapland', 'rovaniemi', 'kouvola', 'kotka', 'loviisa',
                'porvoo', 'virolahti', 'imatra', 'lappeenranta', 'vaalimaa', 'pihtipudas', 'gulf of finland', 'stubb',
@@ -282,7 +282,7 @@ RED_LINES = [
      'why': ('On 23 December 2026 Finland shot down an object that crossed its eastern border; the Air Force commander '
              'believes it was the first time Finland fired on a hostile target inside its borders since the Second World '
              'War. A strike that hurts people would put the question of who launched it, and NATO\'s answer, front and centre.')},
-    {'id': 'shootdown', 'label': 'Finland shoots down another object from the east',
+    {'id': 'shootdown', 'label': 'Finland shoots down an object from the east',
      'tripwires': ['shot_down_fi'],
      'why': ('One shoot-down can be an accident of Russia\'s war. A pattern is pressure. Watch whether officials name a '
              'launching country and whether Finland asks for NATO consultations.')},
