@@ -60,7 +60,7 @@ from urllib.parse import quote_plus
 
 import requests
 
-__version__ = '1.1.0-eu'   # Dec 23 2026: spokes carry a sourced headline when one names both sides; optional spoke_builder hook | 1.0.0-eu Nov 4 2026 night
+__version__ = '1.1.1-eu'   # Dec 24 2026: red-line and cooperation labels keep their capitals | Dec 23 2026: spokes carry a sourced headline when one names both sides; optional spoke_builder hook | 1.0.0-eu Nov 4 2026 night
 
 try:
     import feedparser
@@ -885,7 +885,7 @@ class CountryRhetoricTracker:
         if breached:
             r = breached[0]
             main = 'Red line crossed, confirmed by more than one outlet: %s. %s' % (
-                r['label'][0].lower() + r['label'][1:], r.get('why', ''))
+                r['label'], r.get('why', ''))  # Dec 24 2026: label kept as written, so 'Finland' / 'NATO' keep their capitals
         elif corro:
             t = max(corro, key=lambda x: LEVEL_INT.get(x['severity'], 3))
             mk = (self.c.get('tripwire_meaning') or {}).get(t['id'])
@@ -901,7 +901,7 @@ class CountryRhetoricTracker:
             main += ' Watching: one outlet reports %s, not yet corroborated.' % self.tw_plain(single[0]['id'])[0]
         act = [g for g in ctx['green_lines'] if g['status'] == 'ACTIVE']
         if act:
-            main += ' Cooperation signal: %s.' % act[0]['label'].lower()
+            main += ' Cooperation signal: %s.' % act[0]['label']
         if ctx['articles'] < 30 and not corro:
             main += ' Coverage is thin this cycle, so quiet may be unread rather than calm.'
         return main.strip()
