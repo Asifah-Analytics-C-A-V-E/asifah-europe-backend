@@ -1783,7 +1783,7 @@ TARGET_KEYWORDS = {
 # ========================================
 # REDDIT CONFIGURATION — EUROPE
 # ========================================
-EUROPE_BACKEND_VERSION = '1.11.0'  # Dec 23 2026: stored Pressure Index readable from Redis again (upstash_unwrap), refresh per country every 12h instead of a full re-scan per deploy, 24h/48h/30d rescans gated per window, travel advisories kept in Redis; (1.10.2) Nov 6 2026: dashboard serves the last stored score between refreshes (was a blank card 4h-12h after each refresh) and sends cached_at; (1.10.1) Nov 5 2026: source census -- 10 blocked/dead feeds via Google News site: queries, lenient XML parsing; (1.10.0) Nov 4 2026 (night): UK rhetoric tracker on europe_rhetoric_engine; (1.9.3) Nov 4 2026 (late): uk_city_pulse (City of London, gilts, Lloyd's, LME); (1.9.2) United Kingdom target (City of London, gilts, territories, AUKUS); (1.9.1) Nov 3 2026 (late): Belgium Euroclear + Albania protest/migrant keywords; (1.9.0) Hungary financial pulse; (1.8.0) Europe actor matrix; (1.7.0) every live tracker boosts its card, military read
+EUROPE_BACKEND_VERSION = '1.11.1'  # Dec 24 2026: headline lists show news outlets only (saved reads too); (1.11.0) Dec 23 2026: stored Pressure Index readable from Redis again (upstash_unwrap), refresh per country every 12h instead of a full re-scan per deploy, 24h/48h/30d rescans gated per window, travel advisories kept in Redis; (1.10.2) Nov 6 2026: dashboard serves the last stored score between refreshes (was a blank card 4h-12h after each refresh) and sends cached_at; (1.10.1) Nov 5 2026: source census -- 10 blocked/dead feeds via Google News site: queries, lenient XML parsing; (1.10.0) Nov 4 2026 (night): UK rhetoric tracker on europe_rhetoric_engine; (1.9.3) Nov 4 2026 (late): uk_city_pulse (City of London, gilts, Lloyd's, LME); (1.9.2) United Kingdom target (City of London, gilts, territories, AUKUS); (1.9.1) Nov 3 2026 (late): Belgium Euroclear + Albania protest/migrant keywords; (1.9.0) Hungary financial pulse; (1.8.0) Europe actor matrix; (1.7.0) every live tracker boosts its card, military read
 
 # v1.4.1 (Oct 3 2026) -- ONE version, ONE User-Agent.
 # Europe was carrying both problems at once. The version: '/' said 1.1.0, the
@@ -2497,6 +2497,11 @@ def _get_greenland_military_boost():
 
 
 import pressure_index  # Dec 23 2026: shared Pressure Index rules
+from headline_sources import news_items, news_only  # Dec 24 2026: headline lists show news outlets only
+
+# The headline lists of a threat read.
+HEADLINE_LISTS = ('top_scoring_articles', 'articles_en', 'articles_ru', 'articles_fr', 'articles_uk',
+                  'articles_ro', 'articles_bg', 'articles_fi')
 
 _pi_rx_cache = {}
 
@@ -4549,6 +4554,7 @@ def _run_threat_scan(target, days=7):
         confidence = "Low"
 
     # Top articles
+    news = news_items(all_articles)   # the headline lists; scoring above used everything
     top_articles = []
     top_contributors = scoring_result.get('top_contributors', [])
 
@@ -4605,13 +4611,13 @@ def _run_threat_scan(target, days=7):
         'escalation_keywords': ESCALATION_KEYWORDS,
         'target_keywords': TARGET_KEYWORDS[target]['keywords'],
         'flight_disruptions': flight_disruptions,
-        'articles_en': [a for a in all_articles if a.get('language') == 'en'][:20],
-        'articles_ru': [a for a in all_articles if a.get('language') == 'ru'][:20],
-        'articles_fr': [a for a in all_articles if a.get('language') == 'fr'][:20],
-        'articles_uk': [a for a in all_articles if a.get('language') == 'uk'][:20],
-        'articles_ro': [a for a in all_articles if a.get('language') == 'ro'][:20],
-        'articles_bg': [a for a in all_articles if a.get('language') == 'bg'][:20],   # Dec 23 2026: Bulgaria
-        'articles_fi': [a for a in all_articles if a.get('language') == 'fi'][:20],   # Dec 24 2026: Finland
+        'articles_en': [a for a in news if a.get('language') == 'en'][:20],
+        'articles_ru': [a for a in news if a.get('language') == 'ru'][:20],
+        'articles_fr': [a for a in news if a.get('language') == 'fr'][:20],
+        'articles_uk': [a for a in news if a.get('language') == 'uk'][:20],
+        'articles_ro': [a for a in news if a.get('language') == 'ro'][:20],
+        'articles_bg': [a for a in news if a.get('language') == 'bg'][:20],   # Dec 23 2026: Bulgaria
+        'articles_fi': [a for a in news if a.get('language') == 'fi'][:20],   # Dec 24 2026: Finland
         'articles_reddit': [a for a in all_articles if a.get('source', {}).get('name', '').startswith('r/')][:20],
         'days_analyzed': days,
         'version': f'{EUROPE_BACKEND_VERSION}-europe'
@@ -4685,7 +4691,7 @@ def api_europe_threat(target):
                 age = cache_age(cache_key)
                 cached['cache_age_seconds'] = int(age) if age else 0
                 cached['cache_age_human'] = f"{int(age / 60)}m ago" if age else 'unknown'
-                return jsonify(cached)
+                return jsonify(news_only(cached, HEADLINE_LISTS))
 
             # Check Redis (survives deploys)
             is_fresh, redis_cached = is_threat_cache_fresh_redis(target, days)
@@ -4700,7 +4706,7 @@ def api_europe_threat(target):
                 redis_cached['stale'] = not is_fresh
                 if is_fresh:
                     cache_set(cache_key, redis_cached)  # Warm in-memory
-                return jsonify(redis_cached)
+                return jsonify(news_only(redis_cached, HEADLINE_LISTS))
 
             # ── v1.2.0 FAST PATH ─────────────────────────────────────────
             # No cache anywhere. Page load must NOT block on a fresh scan.
@@ -4742,7 +4748,7 @@ def api_europe_threat(target):
         # Store in cache (memory + Redis)
         cache_set(cache_key, response_data)
         save_threat_cache_redis(target, response_data, days)
-        return jsonify(response_data)
+        return jsonify(news_only(response_data, HEADLINE_LISTS))
     except Exception as e:
         print(f"Error in /api/europe/threat/{target}: {e}")
         import traceback
@@ -4897,7 +4903,7 @@ def api_europe_articles_russia():
     try:
         cached = cache_get('threat_russia_7d')
         if cached:
-            articles = cached.get('articles_en', [])[:20]
+            articles = news_items(cached.get('articles_en') or [])[:20]
             return jsonify({'success': True, 'articles': articles})
         return jsonify({'success': False, 'articles': [], 'error': 'No cache yet'})
     except Exception as e:
@@ -4909,7 +4915,7 @@ def api_europe_articles_hungary():
     try:
         cached = cache_get('threat_hungary_7d')
         if cached:
-            articles = cached.get('articles_en', [])[:20]
+            articles = news_items(cached.get('articles_en') or [])[:20]
             return jsonify({'success': True, 'articles': articles})
         return jsonify({'success': False, 'articles': [], 'error': 'No cache yet'})
     except Exception as e:
@@ -4922,7 +4928,7 @@ def api_europe_articles_belarus():
     try:
         cached = cache_get('threat_belarus_7d')
         if cached:
-            articles = cached.get('articles_en', [])[:20]
+            articles = news_items(cached.get('articles_en') or [])[:20]
             return jsonify({'success': True, 'articles': articles})
         return jsonify({'success': False, 'articles': [], 'error': 'No cache yet'})
     except Exception as e:
