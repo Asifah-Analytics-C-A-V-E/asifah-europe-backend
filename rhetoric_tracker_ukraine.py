@@ -1298,7 +1298,7 @@ def _redis_setex(key, value, ttl):
         return False
 
 
-def _write_spokes(result):
+def _write_spokes(result, articles=None):
     """v1.2.0 -- explicit hub-first spokes (spoke_wheel_reader convention 1).
 
     spoke:russia:ukraine -- the war. Floor L4 (active conflict); L5 only when a
@@ -1322,14 +1322,25 @@ def _write_spokes(result):
         'basis': rp.get('basis', 'active-war floor'),
         'nato_track': nato.get('status'),
     }), SPOKE_TTL)
-    _redis_setex('spoke:us:ukraine', dict(common, **{
+    us_payload = dict(common, **{
         'hub': 'us', 'node_class': 'security_assistance', 'level': int(us.get('level') or 0),
         'relationship': ('Security assistance (now largely sold via NATO-funded purchases) and the '
                          'mediator of the peace track -- both at once.'),
         'posture': us.get('posture'), 'aid_pipeline': us.get('aid_pipeline'),
         'pressure_on_kyiv': us.get('pressure_on_kyiv'), 'pressure_on_moscow': us.get('pressure_on_moscow'),
         'top_signal': us.get('read', '') if (us.get('level') or 0) >= 2 else '',
-    }), SPOKE_TTL)
+    })
+    # Dec 24 2026: the level stays this tracker's own; us_spokes.py (shared)
+    # adds the sourced headline, the plain sentence and why it matters.
+    try:
+        import us_spokes
+        us_payload['why'] = ('Washington both arms Ukraine, now mostly through weapons that allies pay for, and mediates with '
+                             'Moscow. Which way it leans decides how long Kyiv can hold out and on what terms.')
+        us_payload['country'] = 'ukraine'
+        us_payload = us_spokes.enrich(us_payload, 'ukraine', articles or [], keep_level=True)
+    except Exception as e:
+        print(f'[Ukraine Rhetoric] US spoke headline skipped: {str(e)[:80]}')
+    _redis_setex('spoke:us:ukraine', us_payload, SPOKE_TTL)
     print(f"[Ukraine Rhetoric] Spokes written: russia L{int(rp.get('level') or 4)}, "
           f"us L{int(us.get('level') or 0)} ({us.get('posture')})")
 
@@ -1651,7 +1662,7 @@ def run_ukraine_rhetoric_scan(force=False):
 
     _redis_set(REDIS_KEY_LATEST, result)
     _write_canonical_spoke_fingerprint(result)   # Rim Emission Pass -- feed the Russia wheel
-    _write_spokes(result)                        # v1.2.0: spoke:russia:ukraine + spoke:us:ukraine
+    _write_spokes(result, articles)              # v1.2.0: spoke:russia:ukraine + spoke:us:ukraine
     _redis_lpush_trim(REDIS_KEY_HISTORY, {
         'cached_at':     result['cached_at'],
         'theatre_score': result['theatre_score'],

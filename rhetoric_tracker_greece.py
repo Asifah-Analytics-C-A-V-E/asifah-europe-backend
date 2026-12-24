@@ -963,6 +963,12 @@ def run_greece_rhetoric_scan(days=5):
     start_time = time.time()
 
     articles = _fetch_all_articles(days=days)
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('greece', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] greece skipped: {str(_us_err)[:80]}")
 
     telegram_msgs = []
     if TELEGRAM_AVAILABLE:

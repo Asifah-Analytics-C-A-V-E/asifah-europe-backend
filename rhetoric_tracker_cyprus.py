@@ -706,6 +706,12 @@ def run_cyprus_rhetoric_scan(days=5):
 
     # Fetch articles
     articles, sensing = _fetch_all_articles(days=days)
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('cyprus', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] cyprus skipped: {str(_us_err)[:80]}")
 
     # Fetch Telegram
     telegram_msgs = []
@@ -864,7 +870,7 @@ def _bg_scan():
                     'us': 'security partner (embargo lifted, CYCLOPS, logistics)',
                     'iran': 'threat target -- Iran / Hizballah language toward Cyprus and the UK bases'}
             for _hub, _row in (_interp.get('spokes') or {}).items():
-                if _hub == 'turkey':
+                if _hub in ('turkey', 'us'):  # the US line is written at the top of the scan (us_spoke_countries.py)
                     continue
                 _redis_set(f'spoke:{_hub}:cyprus', {
                     'ts': _fp['ts'], 'spoke': 'cyprus', 'hub': _hub,

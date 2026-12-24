@@ -811,6 +811,12 @@ def run_poland_rhetoric_scan(force=False):
             seen.add(u)
         deduped.append(a)
     articles = deduped
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('poland', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] poland skipped: {str(_us_err)[:80]}")
     print(f'[Poland Rhetoric] Articles: {len(articles)} '
           f'(RSS {sensing["rss"]["ok"]}/{sensing["rss"]["attempted"]}, '
           f'GDELT {sensing["gdelt"]["sensed"]}/{sensing["gdelt"]["attempted"]} sensed)')

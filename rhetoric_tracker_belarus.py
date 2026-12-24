@@ -1026,6 +1026,12 @@ def run_belarus_rhetoric_scan(force=False):
 
     # Articles
     articles, sensing = _fetch_all_articles()
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('belarus', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] belarus skipped: {str(_us_err)[:80]}")
     print(f'[Belarus Rhetoric] Articles: {len(articles)} '
           f'(RSS {sensing["rss"]["ok"]}/{sensing["rss"]["attempted"]}, '
           f'GDELT {sensing["gdelt"]["sensed"]}/{sensing["gdelt"]["attempted"]} sensed)')

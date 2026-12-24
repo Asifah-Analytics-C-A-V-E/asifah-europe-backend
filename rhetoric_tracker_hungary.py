@@ -724,6 +724,8 @@ def _write_hub_spokes(result):
            'us': 'Washington\'s visible Hungary channel runs through Orban (2026 backing, UN Secretary-General push)',
            'china': 'Chinese battery / EV investment (CATL Debrecen, BYD Szeged)'}
     for hub, row in (interp.get('spokes') or {}).items():
+        if hub == 'us':  # the US line is written at the top of the scan (us_spoke_countries.py)
+            continue
         payload = {
             'ts': now, 'spoke': 'hungary', 'hub': hub,
             'node_class': row.get('node_class'), 'level': row.get('level', 0),
@@ -1335,6 +1337,12 @@ def run_hungary_scan():
     start = time.time()
 
     articles = _gather_articles()
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('hungary', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] hungary skipped: {str(_us_err)[:80]}")
     total_articles = len(articles)
 
     actor_results = {}
