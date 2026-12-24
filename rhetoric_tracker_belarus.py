@@ -1191,6 +1191,15 @@ def run_belarus_rhetoric_scan(force=False):
         result['alert_cap_note'] = ('Volume alone read CRITICAL; held at HIGH because no '
                                     'two-outlet Russia-Belarus thread is at L4.')
 
+    # Dec 24 2026: a failed scan keeps the last good level (scan_health.py).
+    try:
+        import scan_health
+        import europe_regional_bluf as _erb
+        scan_health.keep_words(result, 'belarus', _erb._normalize_tracker_data('belarus', result)['levels']['threat'])
+        alert, score = result['alert_level'], result['theatre_score']
+    except Exception as e:
+        print(f'[Belarus Rhetoric] scan health skipped: {str(e)[:80]}')
+
     # Persist
     _redis_set(REDIS_KEY_LATEST, result)
     _write_canonical_spoke_fingerprint(result)   # Rim Emission Pass -- feed the Russia wheel

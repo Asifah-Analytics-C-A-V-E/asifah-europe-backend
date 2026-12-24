@@ -981,6 +981,16 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, score, so_what
 # ============================================================
 # TRACKER READERS
 # ============================================================
+def _no_reading(raw):
+    """True when a country has had no healthy scan for 48 hours (scan_health.py,
+    Dec 24 2026). It has no reading then. It is not calm, and it is not L0."""
+    try:
+        import scan_health
+        return scan_health.no_reading(raw)
+    except Exception:
+        return False
+
+
 def _read_all_trackers():
     """Read all Europe tracker caches and normalize via shim.
 
@@ -996,6 +1006,10 @@ def _read_all_trackers():
     stale    = []   # served from last-known-good fallback
     for theatre, redis_key in TRACKER_KEYS.items():
         raw = _redis_get(redis_key)
+        if _no_reading(raw):
+            missing.append(theatre)
+            print('[Europe BLUF] %s: no healthy scan for 48 hours, so no reading' % theatre)
+            continue
         # DIAGNOSTIC: dump what BLUF actually reads for Belarus + Ukraine + Turkey
         # Widened Jul 25 2026 to cover the trackers that read as blank on the hub
         # page. Set BLUF_DIAG_THEATRES to override (comma-separated).
