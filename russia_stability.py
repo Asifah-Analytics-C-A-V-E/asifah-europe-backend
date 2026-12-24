@@ -168,7 +168,7 @@ RUSSIA_LEADERSHIP = [
         'since':     '2024',
         'note':      'Economist installed in May 2024 to run the war economy behind the army -- procurement, cost, output.',
         'risk_note': None,
-        'data_as_of': '2024-05',   # appointment date; roster re-checked Nov 2026 only for these additions
+        'data_as_of': '2026-12-17',   # role re-confirmed in news of this date (Dec 2026 review)
     },
     {
         'name':      'Sergei Shoigu',
@@ -177,34 +177,34 @@ RUSSIA_LEADERSHIP = [
         'since':     '2024',
         'note':      'Moved from Defence to the Security Council in May 2024 as deputies faced corruption arrests.',
         'risk_note': None,
-        'data_as_of': '2024-05',
+        'data_as_of': '2026-12-22',   # role re-confirmed in news of this date (Dec 2026 review)
     },
     {
         'name':      'Valery Gerasimov',
         'role':      'Chief of General Staff',
         'flag':      '🇷🇺',
-        'since':     '2023',
-        'note':      'Ukraine war commander. Survived Prigozhin mutiny.',
+        'since':     '2012',
+        'note':      'Chief of the General Staff since Nov 2012 and overall commander in Ukraine since Jan 2023. Survived the Prigozhin mutiny.',
         'risk_note': 'Position historically volatile — Ukraine setbacks reshuffle military leadership',
         'data_as_of': '2026-12-18',   # role re-confirmed in news of this date (Dec 2026 review)
     },
     {
         'name':      'Nikolai Patrushev',
-        'role':      'Presidential Aide / Security',
+        'role':      'Presidential Aide / Maritime Board Chair',
         'flag':      '🇷🇺',
-        'since':     '2023',
-        'note':      'Hardline silovik ideologue. Putin\'s closest ideological ally.',
+        'since':     'May 2024',
+        'note':      'Hardline security ideologue and long-time Putin ally. Security Council secretary until May 2024; now oversees shipbuilding and maritime policy.',
         'risk_note': None,
-        'data_as_of': '2026-08-17',   # role re-confirmed in news of this date (Dec 2026 review)
+        'data_as_of': '2026-12-08',   # role re-confirmed in news of this date (Dec 2026 review)
     },
     {
         'name':      'Dmitry Medvedev',
         'role':      'Dep. Security Council Chair',
         'flag':      '🇷🇺',
         'since':     '2020',
-        'note':      'Primary Kremlin nuclear rhetoric instrument. Statements are deliberate Kremlin signaling.',
+        'note':      'Primary Kremlin nuclear rhetoric instrument. Re-elected leader of the ruling party, United Russia, in Dec 2026.',
         'risk_note': '📡 Asifah tracks Medvedev rhetoric as nuclear coercion proxy',
-        'data_as_of': '2026-11-23',   # role re-confirmed in news of this date (Dec 2026 review)
+        'data_as_of': '2026-12-07',   # role re-confirmed in news of this date (Dec 2026 review)
     },
 ]
 
