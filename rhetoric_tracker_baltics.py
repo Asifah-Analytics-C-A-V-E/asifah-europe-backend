@@ -367,6 +367,19 @@ _COUNTRIES = {
 }
 
 
+def _country_spokes(kept):
+    """The Russia and the US line for each of the three countries."""
+    written = list(_russia_spokes(kept))
+    try:                                   # Dec 24 2026: us_spokes.py (shared), same articles
+        import us_spoke_countries
+        for slug in _COUNTRIES:
+            if us_spoke_countries.run(slug, kept or []):
+                written.append('us:%s' % slug)
+    except Exception as e:
+        print('[Baltics Rhetoric] US spokes skipped: %s' % str(e)[:80])
+    return written
+
+
 def _russia_spokes(kept):
     """spoke:russia:<lithuania|latvia|estonia>, each gated on its own headlines."""
     try:
@@ -431,7 +444,7 @@ CONFIG = {
     # No engine-written spokes: the wheel reads the three countries apart,
     # through _russia_spokes, never a single 'baltics' node.
     'spokes': [],
-    'spoke_builder': _russia_spokes,
+    'spoke_builder': _country_spokes,
     'hub_names': {'russia': 'Russia'},
     'fingerprints': {'baltic_strike': ['baltic_strike'], 'baltic_cable_cut': ['baltic_cable_cut'],
                      'baltic_suwalki': ['suwalki_blockade', 'belarus_border_incident']},

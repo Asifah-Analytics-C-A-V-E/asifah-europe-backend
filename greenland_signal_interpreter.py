@@ -100,18 +100,20 @@ SCORED_RED_LINES = list(RED_LINE_TRIGGERS)
 
 # The negotiated track (Sept 2026 deal). Date-stamped background, not scored.
 AGREEMENT_BASELINE = {
-    'as_of': '2026-10-21',
+    'as_of': '2026-12-24',
     'what': ('US-Denmark-Greenland defence agreement announced Sept 18 2026, amending the 1951 agreement: '
              'Pituffik modernised and expanded, new defence areas at Narsarsuaq and Mestersvig, US movement '
              'rights between areas, non-NATO military presence excluded, investment screening for non-NATO/'
              'non-EU investors. No end date.'),
     'sovereignty': ('Danish sovereignty and Greenland\'s self-determination reaffirmed; an independent Greenland '
                     'would have to stay in NATO and take on the agreement.'),
-    'status': 'Required approval by both the Inatsisartut (Nuuk) and the Folketing (Copenhagen).',
+    'status': ('Approved by Greenland\'s parliament in early November 2026 (16-0, seven abstentions) and by Denmark\'s '
+               'on Nov 19 2026 (109-0). It takes effect once Copenhagen notifies Washington; no US Senate vote is needed.'),
     'rhetoric_gap': ('Trump called it "permanent control over security and all other needs"; Nuuk and '
                      'Copenhagen call it a sovereignty-respecting defence pact. The gap is the thing to watch.'),
     'sources': ['https://eprs.europarl.europa.eu/contents/publications/EPRS/2026/10/EPRS_ATA(2026)791543.html',
-                'https://www.aljazeera.com/news/2026/9/18/trump-claims-deal-with-denmark-gives-us-permanent-control-over-greenland'],
+                'https://www.aljazeera.com/news/2026/9/18/trump-claims-deal-with-denmark-gives-us-permanent-control-over-greenland',
+                'https://www.aljazeera.com/news/2026/11/19/denmark-parliament-approves-security-deal-with-greenland-and-us'],
 }
 AGREEMENT_ACTIVE = ['defence agreement', 'defense agreement', 'greenland agreement', 'greenland deal',
                     '1951 agreement', 'narsarsuaq', 'mestersvig', 'inatsisartut approves', 'folketing approves',
@@ -388,7 +390,7 @@ def _agreement_track(corpus):
         status, read = 'strain', (f'Strain language without the agreement in view ({ns} outlets) -- watch for '
                                   're-escalation outside the negotiated track.')
     else:
-        status, read = 'quiet', 'The agreement is not in this cycle\'s corpus.'
+        status, read = 'quiet', 'Nothing new on the agreement was reported this cycle.'
     return {'status': status, 'agreement_outlets': na, 'strain_outlets': ns, 'read': read,
             'baseline': AGREEMENT_BASELINE,
             'evidence': (act['evidence'][:2] + strain['evidence'][:2])[:4]}

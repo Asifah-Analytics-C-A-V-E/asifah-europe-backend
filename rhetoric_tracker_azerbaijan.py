@@ -742,6 +742,12 @@ def run_azerbaijan_rhetoric_scan(days=5):
     start_time = time.time()
 
     articles, sensing = _fetch_all_articles(days=days)
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('azerbaijan', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] azerbaijan skipped: {str(_us_err)[:80]}")
 
     telegram_msgs = []
     if TELEGRAM_AVAILABLE:
@@ -879,7 +885,8 @@ def _bg_scan():
                 fp['thin_read'] = bool(_interp.get('thin_read'))
                 fp['top_indicator'] = _interp.get('top_indicator', '')
                 fp['version'] = TRACKER_VERSION
-                _redis_set(f'spoke:{hub}:azerbaijan', fp, ttl=SPOKE_TTL)
+                if hub != 'us':  # the US line is written at the top of the scan (us_spoke_countries.py)
+                    _redis_set(f'spoke:{hub}:azerbaijan', fp, ttl=SPOKE_TTL)
                 # Rim Emission Pass (Jul 2026): ALSO write the canonical
                 # hub-agnostic key the Russia wheel actually reads. The
                 # per-hub 'spoke:{hub}:azerbaijan' naming predates the

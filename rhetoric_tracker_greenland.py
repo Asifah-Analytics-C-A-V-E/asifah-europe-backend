@@ -819,16 +819,15 @@ def _write_hub_spokes(result):
     sp = interp.get('spokes') or {}
     now = datetime.now(timezone.utc).isoformat()
     ag = (interp.get('agreement_track') or {}).get('status', 'unknown')
-    for hub, default_lv in (('us', result.get('us_pressure_level', 0)),
-                            ('russia', result.get('russia_level', 0)),
+    # The US line is written at the top of the scan (us_spoke_countries.py), with a headline.
+    for hub, default_lv in (('russia', result.get('russia_level', 0)),
                             ('china', min(2, (result.get('actors') or {}).get('china_observer', {}).get('level', 0)))):
         row = sp.get(hub) or {}
         payload = {
             'ts': now, 'spoke': 'greenland', 'hub': hub,
             'node_class': row.get('node_class', 'inbound_target'),
             'level': row.get('level', default_lv),
-            'relationship': {'us': 'pressure on sovereignty via the 2026 defence agreement',
-                             'russia': 'Arctic counter-posture to NATO/US build-up',
+            'relationship': {'russia': 'Arctic counter-posture to NATO/US build-up',
                              'china': 'minerals / Polar Silk Road interest, screened by the 2026 agreement'}[hub],
             'top_signal': row.get('note') or interp.get('top_indicator', ''),
             'agreement_status': ag,
@@ -847,6 +846,12 @@ def run_greenland_rhetoric_scan(days=5):
 
     # Fetch articles
     articles, sensing = _fetch_all_articles(days=days)
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('greenland', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] greenland skipped: {str(_us_err)[:80]}")
 
     # Fetch Telegram
     telegram_msgs = []

@@ -962,7 +962,7 @@ def _write_hub_spokes(result):
     its own writer above for schema continuity). 30h TTL."""
     now_iso = datetime.now(timezone.utc).isoformat()
     for hub, sp in (result.get('spokes') or {}).items():
-        if hub == 'turkey' or hub not in SPOKE_HUBS:
+        if hub in ('turkey', 'us') or hub not in SPOKE_HUBS:  # the US line is written at the top of the scan (us_spoke_countries.py)
             continue
         payload = dict(sp)
         payload.update({'ts': now_iso, 'spoke': 'armenia', 'country': 'armenia', 'hub': hub,
@@ -998,6 +998,12 @@ def run_armenia_rhetoric_scan(force=False):
     started = time.time()
 
     articles, sensing = _fetch_all_articles()
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('armenia', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] armenia skipped: {str(_us_err)[:80]}")
     print(f'[Armenia Rhetoric] Articles: {len(articles)} '
           f'(RSS {sensing["rss"]["ok"]}/{sensing["rss"]["attempted"]}, '
           f'GDELT {sensing["gdelt"]["sensed"]}/{sensing["gdelt"]["attempted"]} sensed)')
