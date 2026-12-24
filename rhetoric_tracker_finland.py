@@ -1,5 +1,5 @@
 """
-rhetoric_tracker_finland.py -- Finland Rhetoric & Pressure Tracker v1.0.0
+rhetoric_tracker_finland.py -- Finland Rhetoric & Pressure Tracker v1.1.0
 Asifah Analytics -- Europe backend -- built Dec 23 2026 (Russia-front build #4)
 
 Runs on the shared engine (europe_rhetoric_engine.py, as Romania, the Baltics
@@ -28,8 +28,9 @@ THE SO WHAT (why Finland matters)
             is shooting objects out of its sky. What does Russia do with a
             neighbour that no longer bends?
 
-ACTORS (7) -> VECTORS (7)
+ACTORS (8) -> VECTORS (8)
   governance  government_president
+  diplomacy   moscow_channel   (Rachel, Dec 24 2026: track Stubb's role as a go-between with Moscow)
   airspace    airspace_drones
   gulf        gulf_of_finland
   border      eastern_border
@@ -68,6 +69,22 @@ Dated facts (Dated Dec 23 2026; re-verify ~Feb 2027):
   * Election: 18 Apr 2027.
   * Four of the eleven new US Coast Guard Arctic Security Cutters are being
     built in Finland (Rauma, Helsinki), first deliveries due 2028 (gCaptain).
+  * 27 Oct 2026: Stubb and Norway's PM Jonas Gahr Store phoned Putin together
+    for about 90 minutes, as leaders of their own countries, not for the EU;
+    prepared with Ukraine after an Oslo meeting with Zelensky on 20 Oct and
+    tied to the Abu Dhabi talks; topics included energy strikes, food
+    security and the Baltic and High North (Office of the President, Yle,
+    27-28 Oct 2026). Peskov: "If he can make a constructive contribution,
+    this can be evaluated positively" (Ara, 27 Oct). Kremlin said the
+    leaders agreed to keep phone contact (Yle, 28 Oct). Denmark's Frederiksen
+    ("very skeptical") and Sweden's Kristersson ("quite low" expectations)
+    objected that it was not coordinated with other Europeans (Ara, Yle).
+  * 11 Nov 2026: Stubb to FAZ: Putin is "very perceptive, very analytical,
+    very well prepared" (European Pravda). 17 Nov: urged Europeans to talk
+    to Putin directly rather than leave it to Washington (FT, via Kyiv Post).
+  * 14 Dec 2026: Stubb at the G20: "Russia is losing badly"; doubts Putin is
+    ready for peace (Kyiv Post / Fox News). No second Stubb-Putin call found
+    as of 24 Dec 2026.
   * Russia reports a record of more than 44 million tonnes on the Northern Sea
     Route in 2026 (TASS citing the Russian government, 23 Dec 2026).
 
@@ -81,7 +98,7 @@ import re
 
 from europe_rhetoric_engine import CountryRhetoricTracker
 
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 
 _FI_CONTEXT = ['finland', 'finnish', 'finns', 'helsinki', 'lapland', 'rovaniemi', 'kouvola', 'kotka', 'loviisa',
                'porvoo', 'virolahti', 'imatra', 'lappeenranta', 'vaalimaa', 'pihtipudas', 'gulf of finland', 'stubb',
@@ -106,6 +123,31 @@ ACTORS = {
                                                   'persona non grata']),
             ('ambassador_summoned_fi', 1, ['summons russian ambassador', 'russian ambassador summoned',
                                            'venajan suurlahettilas kutsuttiin']),
+        ],
+    },
+    'moscow_channel': {
+        'name': 'Stubb\'s Channel to Moscow', 'flag': '☎️', 'icon': '🕊️', 'vector': 'diplomacy',
+        'role': 'President Stubb as a go-between with the Kremlin: his calls with Putin (the first with Norway\'s PM '
+                'Jonas Gahr Store, 27 Oct 2026), his place in the US-Ukraine-Russia talks, and how Kyiv, Moscow and other '
+                'Europeans react',
+        'baseline': 4,
+        'keywords': ['call with putin', 'spoke with putin', 'talked to putin', 'phone call with putin', 'conversation with putin',
+                     'stubb putin', 'putin stubb', 'kremlin', 'peskov', 'peace talks', 'peace negotiations', 'abu dhabi',
+                     'mediator', 'mediate', 'go-between', 'envoy', 'direct talks', 'gahr store', 'witkoff',
+                     'puhelu putinin', 'keskusteli putinin', 'putinin kanssa', 'stubb ja putin', 'puhelinkeskustelu', 'rauhanneuvottelu', 'valittaja',
+                     'путин', 'переговоры', 'посредник', 'песков'],
+        'requires_any': ['stubb', 'стубб', 'president of finland', 'finnish president', 'tasavallan presidentti'],
+        'tripwires': [
+            ('stubb_putin_call', 2, ['stubb spoke with putin', 'stubb and putin spoke', 'stubb held a call with putin',
+                                     'call between stubb and putin', 'finnish president spoke with putin', 'finnish president held a call with putin',
+                                     'stubb held talks with putin', 'store held a call with putin', 'støre held a call with putin', 'stubb and store held a call with putin',
+                                     'keskusteli putinin kanssa', 'stubb ja putin', 'стубб и путин', 'стубб провел разговор']),
+            ('stubb_named_mediator', 2, ['stubb as mediator', 'stubb as a mediator', 'stubb to mediate', 'stubb named envoy',
+                                         'stubb as eu envoy', 'european envoy to moscow', 'stubb valittajaksi']),
+            ('kremlin_rebuffs_stubb', 2, ['kremlin rejects stubb', 'kremlin dismisses stubb', 'moscow rejects finnish mediation',
+                                          'peskov criticised stubb', 'peskov criticized stubb']),
+            ('europe_objects_stubb', 1, ['criticised stubb', 'criticized stubb', 'not coordinated with other europeans',
+                                         'skeptical of stubb', 'nordic criticism of stubb']),
         ],
     },
     'airspace_drones': {
@@ -219,6 +261,8 @@ ACTORS = {
 VECTORS = {
     'governance': {'name': 'President & Government', 'plain': 'the president, the government and Parliament',
                    'actors': ['government_president']},
+    'diplomacy': {'name': 'Stubb\'s Channel to Moscow', 'plain': 'President Stubb\'s talks with Putin and the peace process',
+                  'actors': ['moscow_channel']},
     'airspace': {'name': 'Drones & Objects over Finland', 'plain': 'drones, objects and aircraft in Finnish airspace',
                  'actors': ['airspace_drones']},
     'gulf': {'name': 'Gulf of Finland & the Baltic Sea', 'plain': 'ships, tankers, cables and pipelines off the coast',
@@ -261,6 +305,17 @@ MEANINGS = {
         'plain': ('President Alexander Stubb leads foreign and security policy with the government of PM Petteri Orpo. '
                   'The next parliamentary election is on 18 April 2027.'),
         'not_implied': 'Coalition rows over the budget are ordinary Finnish politics; Finland\'s line on Russia is shared across parties.',
+    },
+    'diplomacy': {
+        'plain': ('President Stubb is one of the few European leaders talking to Putin directly. On 27 October 2026 he and '
+                  'Norway\'s prime minister phoned Putin for about 90 minutes, prepared with Ukraine and tied to the '
+                  'US-Ukraine-Russia talks in Abu Dhabi. The Kremlin said the leaders agreed to keep in touch.'),
+        'global': ('A Finnish channel to Moscow matters because Finland is a NATO front-line state that Moscow used to call '
+                   'hostile, and Stubb is close to Washington and Kyiv. It also splits Europe: Denmark and Sweden objected '
+                   'that the October call was not coordinated with other Europeans. Watch whether a second call comes, '
+                   'whether Stubb gets a formal European role, and whether Moscow uses the channel to talk past Kyiv.'),
+        'not_implied': ('Talking to Putin is not a softer Finnish line: Stubb says Russia is losing badly, backs Ukraine, '
+                        'and Finland "never talks about Ukraine over Ukraine\'s head".'),
     },
     'airspace': {
         'plain': ('Drones have strayed into Finland from Ukrainian strikes on Russian Baltic ports, some pushed off course by '
@@ -311,6 +366,10 @@ MEANINGS = {
 
 TRIPWIRE_PLAIN = {
     'government_falls_fi': ('the government collapsing', 'governance'),
+    'stubb_putin_call': ('President Stubb speaking with Putin', 'diplomatic'),
+    'stubb_named_mediator': ('Stubb being named a mediator or envoy to Moscow', 'diplomatic'),
+    'kremlin_rebuffs_stubb': ('the Kremlin rejecting Stubb\'s channel', 'diplomatic'),
+    'europe_objects_stubb': ('other Europeans objecting to Stubb\'s talks', 'diplomatic'),
     'russian_diplomats_expelled_fi': ('Russian diplomats being expelled', 'diplomatic'),
     'ambassador_summoned_fi': ('the Russian ambassador being summoned', 'diplomatic'),
     'airspace_violation_fi': ('an aircraft or drone entering Finnish airspace', 'kinetic'),
@@ -337,7 +396,8 @@ TRIPWIRE_PLAIN = {
 }
 
 TRIPWIRE_MEANING = {
-    'government_falls_fi': 'governance', 'russian_diplomats_expelled_fi': 'hybrid', 'ambassador_summoned_fi': 'airspace',
+    'government_falls_fi': 'governance', 'stubb_putin_call': 'diplomacy', 'stubb_named_mediator': 'diplomacy',
+    'kremlin_rebuffs_stubb': 'diplomacy', 'europe_objects_stubb': 'diplomacy', 'russian_diplomats_expelled_fi': 'hybrid', 'ambassador_summoned_fi': 'airspace',
     'airspace_violation_fi': 'airspace', 'drone_down_fi': 'airspace', 'shot_down_fi': 'airspace',
     'strike_on_finnish_soil': 'airspace', 'cable_cut_fi': 'gulf', 'ship_struck_gulf': 'gulf', 'tanker_seized_fi': 'gulf',
     'russian_naval_escort': 'gulf', 'migrant_push_fi': 'border', 'border_incident_fi': 'border',
@@ -362,6 +422,12 @@ SO_WHAT_RULES = [
     {'tripwires': ['sabotage_carried_out_fi', 'sabotage_foiled_fi', 'cyber_attack_fi'], 'weight': 6.0,
      'confirmed': ('Russian-linked sabotage or a cyber attack in Finland is confirmed. Read it with the airspace and the '
                    'Gulf: pressure on several fronts at once is a campaign, not an accident.')},
+    {'tripwires': ['stubb_putin_call', 'stubb_named_mediator'], 'weight': 5.0,
+     'confirmed': ('President Stubb has spoken with Putin again, or been given a formal role with Moscow, confirmed by 2+ '
+                   'outlets. Finland is one of the few European channels to the Kremlin. Watch whether Kyiv and Washington '
+                   'say it was coordinated with them, and whether other Europeans back it or object, as Denmark and Sweden '
+                   'did in October 2026.'),
+     'single': 'One outlet reports new Stubb-Putin contact; not yet corroborated.'},
     {'tripwires': ['article4_fi'], 'weight': 7.5,
      'confirmed': 'Finland has asked for NATO Article 4 consultations: the alliance now has to answer as a group.'},
 ]
@@ -370,6 +436,7 @@ VECTOR_SO_WHAT = {
     'gulf': (3.2, 'Reporting on the Gulf of Finland is up. ' + MEANINGS['gulf']['global']),
     'border': (3.0, 'Reporting on the eastern border is up. ' + MEANINGS['border']['not_implied']),
     'arctic': (3.0, 'Reporting on Lapland and the Arctic is up. ' + MEANINGS['arctic']['global']),
+    'diplomacy': (2.8, 'Reporting on Stubb and the Kremlin is up. ' + MEANINGS['diplomacy']['not_implied']),
 }
 STANDING_SO_WHAT = [
     'What the 23 December 2026 shoot-down means: the Air Force commander believes it was the first time Finland fired on '
@@ -378,6 +445,9 @@ STANDING_SO_WHAT = [
     'Does Russia have imperial aims in Finland? Russia ruled Finland from 1809 to 1917 and took Karelia in the wars of '
     '1939-44. Moscow claims no Finnish land today, but it re-created its Leningrad Military District in 2024, citing '
     'Finland joining NATO.',
+    'Why Finland talks to Moscow: President Stubb phoned Putin on 27 October 2026 with Norway\'s prime minister, '
+    'prepared with Ukraine. A NATO front-line neighbour as a go-between gives Europe a voice in the peace talks, but '
+    'Denmark and Sweden objected that it was not coordinated, and Moscow may try to use it to talk past Kyiv.',
     'Why Finland matters to everyone else: its border is half of NATO\'s land frontier with Russia, the Gulf of Finland is '
     'Russia\'s main Baltic oil route, and Lapland faces the Kola Peninsula, home of Russia\'s Northern Fleet and its '
     'sea-based nuclear forces.',
@@ -405,7 +475,7 @@ def _russia_spoke(kept):
 
 
 CONFIG = {
-    'slug': 'finland', 'name': 'Finland', 'flag': '🇫🇮', 'version': VERSION, 'facts_as_of': '2026-12-23',
+    'slug': 'finland', 'name': 'Finland', 'flag': '🇫🇮', 'version': VERSION, 'facts_as_of': '2026-12-24',
     'actors': ACTORS, 'vectors': VECTORS,
     'rss_feeds': {
         'yle_news': {'url': 'https://feeds.yle.fi/uutiset/v1/recent.rss?publisherIds=YLE_NEWS', 'name': 'Yle News',
@@ -416,9 +486,10 @@ CONFIG = {
         ('Gulf of Finland ship OR tanker OR cable', 'en-US', 'US'), ('Finland border Russia migrants OR closure', 'en-US', 'US'),
         ('Finland NATO Rovaniemi OR "forward land forces"', 'en-US', 'US'),
         ('Lapland OR Kola Finland Arctic Russia', 'en-US', 'US'),
+        ('Stubb Putin OR Kremlin OR "peace talks"', 'en-US', 'US'),
         ('site:yle.fi Russia OR drone OR border', 'en-US', 'US'),
-        ('Suomi Venäjä drooni', 'fi', 'FI'), ('itäraja Venäjä', 'fi', 'FI'), ('Suomenlahti alus', 'fi', 'FI'),
-        ('Финляндия', 'ru', 'RU'),
+        ('Suomi Venäjä drooni', 'fi', 'FI'), ('itäraja Venäjä', 'fi', 'FI'), ('Suomenlahti alus', 'fi', 'FI'), ('Stubb Putin', 'fi', 'FI'),
+        ('Финляндия', 'ru', 'RU'), ('Стубб Путин', 'ru', 'RU'),
     ],
     'gdelt_langs': (('eng', 'gdelt_en'), ('fin', 'gdelt_fi')),
     'gdelt_en': ['Finland Russia (drone OR airspace OR border)', '"Gulf of Finland" (ship OR tanker OR cable)',
@@ -437,14 +508,15 @@ CONFIG = {
         'strike_on_finnish_soil': ('exercise', 'drill', 'simulation'),
         'shot_down_fi': ('exercise', 'drill', 'training'),
         'sabotage_carried_out_fi': ('documentary', 'anniversary'),
+        'stubb_named_mediator': ('dismisses', 'rejects', 'denies', 'not a mediator', 'rules out'),
         'government_falls_fi': ('survives', 'survived', 'confidence vote passed'),
     },
     'red_lines': RED_LINES, 'green_lines': GREEN_LINES,
     'meanings': MEANINGS, 'tripwire_plain': TRIPWIRE_PLAIN, 'tripwire_meaning': TRIPWIRE_MEANING,
-    'actor_meaning': {'government_president': 'governance', 'airspace_drones': 'airspace', 'gulf_of_finland': 'gulf',
+    'actor_meaning': {'government_president': 'governance', 'moscow_channel': 'diplomacy', 'airspace_drones': 'airspace', 'gulf_of_finland': 'gulf',
                       'eastern_border': 'border', 'russian_hybrid': 'hybrid', 'arctic_lapland': 'arctic',
                       'nato_anchor': 'nato'},
-    'vector_pressure': {'governance': 'governance', 'airspace': 'kinetic', 'gulf': 'kinetic', 'border': 'kinetic',
+    'vector_pressure': {'governance': 'governance', 'diplomacy': 'diplomatic', 'airspace': 'kinetic', 'gulf': 'kinetic', 'border': 'kinetic',
                         'hybrid': 'kinetic', 'arctic': 'kinetic', 'nato': 'diplomatic'},
     'so_what_rules': SO_WHAT_RULES, 'vector_so_what': VECTOR_SO_WHAT, 'standing_so_what': STANDING_SO_WHAT,
     'quiet_so_what': ('Finland reads quiet this cycle. What would change that: another object shot down, a cable cut in '
@@ -460,7 +532,8 @@ CONFIG = {
     'fingerprints': {'finland_shootdown': ['shot_down_fi', 'strike_on_finnish_soil'],
                      'finland_gulf': ['cable_cut_fi', 'ship_struck_gulf', 'russian_naval_escort'],
                      'finland_border': ['border_incident_fi', 'migrant_push_fi'],
-                     'finland_arctic': ['arctic_incident_fi', 'kola_buildup']},
+                     'finland_arctic': ['arctic_incident_fi', 'kola_buildup'],
+                     'finland_moscow_channel': ['stubb_putin_call', 'stubb_named_mediator']},
 }
 
 tracker = CountryRhetoricTracker(CONFIG)
