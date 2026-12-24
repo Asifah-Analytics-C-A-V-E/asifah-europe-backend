@@ -721,10 +721,9 @@ def _write_hub_spokes(result):
     interp = result.get('interpretation') or {}
     now = datetime.now(timezone.utc).isoformat()
     rel = {'russia': 'Moscow\'s levers on a Budapest that turned away in April 2026 (energy, Paks II)',
-           'us': 'Washington\'s visible Hungary channel runs through Orban (2026 backing, UN Secretary-General push)',
-           'china': 'Chinese battery / EV investment (CATL Debrecen, BYD Szeged)'}
+           }
     for hub, row in (interp.get('spokes') or {}).items():
-        if hub == 'us':  # the US line is written at the top of the scan (us_spoke_countries.py)
+        if hub in ('us', 'china'):  # written at the top of the scan (us_spoke_countries.py, hub_spoke_countries.py)
             continue
         payload = {
             'ts': now, 'spoke': 'hungary', 'hub': hub,
@@ -1341,6 +1340,8 @@ def run_hungary_scan():
     try:
         import us_spoke_countries
         us_spoke_countries.run('hungary', articles)
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'hungary', articles)
     except Exception as _us_err:
         print(f"[US spokes] hungary skipped: {str(_us_err)[:80]}")
     total_articles = len(articles)

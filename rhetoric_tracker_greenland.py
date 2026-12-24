@@ -819,16 +819,14 @@ def _write_hub_spokes(result):
     sp = interp.get('spokes') or {}
     now = datetime.now(timezone.utc).isoformat()
     ag = (interp.get('agreement_track') or {}).get('status', 'unknown')
-    # The US line is written at the top of the scan (us_spoke_countries.py), with a headline.
-    for hub, default_lv in (('russia', result.get('russia_level', 0)),
-                            ('china', min(2, (result.get('actors') or {}).get('china_observer', {}).get('level', 0)))):
+    # The US and China lines are written at the top of the scan, each with a headline.
+    for hub, default_lv in (('russia', result.get('russia_level', 0)),):
         row = sp.get(hub) or {}
         payload = {
             'ts': now, 'spoke': 'greenland', 'hub': hub,
             'node_class': row.get('node_class', 'inbound_target'),
             'level': row.get('level', default_lv),
-            'relationship': {'russia': 'Arctic counter-posture to NATO/US build-up',
-                             'china': 'minerals / Polar Silk Road interest, screened by the 2026 agreement'}[hub],
+            'relationship': 'Arctic counter-posture to NATO/US build-up',
             'top_signal': row.get('note') or interp.get('top_indicator', ''),
             'agreement_status': ag,
             'thin_read': bool(interp.get('thin_read')),
@@ -850,6 +848,8 @@ def run_greenland_rhetoric_scan(days=5):
     try:
         import us_spoke_countries
         us_spoke_countries.run('greenland', articles)
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'greenland', articles)
     except Exception as _us_err:
         print(f"[US spokes] greenland skipped: {str(_us_err)[:80]}")
 

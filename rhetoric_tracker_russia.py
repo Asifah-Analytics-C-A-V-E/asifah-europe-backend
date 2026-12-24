@@ -2777,6 +2777,12 @@ def run_russia_rhetoric_scan(force=False):
         start = time.time()
 
         articles = _fetch_all_articles()
+        # Dec 24 2026: Russia's place on China's wheel, from the articles above (hub_spokes.py, shared).
+        try:
+            import hub_spoke_countries
+            hub_spoke_countries.run('china', 'russia', articles)
+        except Exception as _hub_err:
+            print(f"[Hub spokes] russia skipped: {str(_hub_err)[:80]}")
         actor_results, vectors = _classify_articles(articles)
 
         # ── Regime Signals (May 7 2026) ──
