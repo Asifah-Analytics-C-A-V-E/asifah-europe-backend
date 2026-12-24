@@ -121,6 +121,7 @@ TRACKER_KEYS = {
     'romania':   'rhetoric:romania:latest', # Dec 23 2026 -- Russia-front tracker (europe_rhetoric_engine)
     'baltics':   'rhetoric:baltics:latest', # Dec 23 2026 -- Lithuania/Latvia/Estonia tracker (europe_rhetoric_engine)
     'bulgaria':  'rhetoric:bulgaria:latest', # Dec 23 2026 -- Russia-front tracker #3 (europe_rhetoric_engine)
+    'finland':   'rhetoric:finland:latest',  # Dec 24 2026 -- Russia-front tracker #4 (europe_rhetoric_engine)
 }
 
 THEATRE_FLAGS = {
@@ -141,6 +142,7 @@ THEATRE_FLAGS = {
     'romania':   '\U0001f1f7\U0001f1f4',  # RO
     'baltics':   '\U0001f1f1\U0001f1f9\U0001f1f1\U0001f1fb\U0001f1ea\U0001f1ea',  # LT LV EE
     'bulgaria':  '\U0001f1e7\U0001f1ec',  # BG
+    'finland':   '\U0001f1eb\U0001f1ee',  # FI
 }
 
 THEATRE_DISPLAY = {
@@ -161,6 +163,7 @@ THEATRE_DISPLAY = {
     'romania':   'ROMANIA',
     'baltics':   'BALTIC STATES',
     'bulgaria':  'BULGARIA',
+    'finland':   'FINLAND',
 }
 
 # Top-N signals emitted to GPI

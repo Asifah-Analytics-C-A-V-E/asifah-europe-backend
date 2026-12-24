@@ -380,6 +380,15 @@ except ImportError as e:
     BULGARIA_RHETORIC_AVAILABLE = False
     print(f"[Europe Backend] ⚠️ Bulgaria rhetoric tracker not available: {e}")
 
+# Finland rhetoric tracker (Dec 24 2026 -- europe_rhetoric_engine; Russia-front build #4)
+try:
+    from rhetoric_tracker_finland import register_finland_rhetoric_endpoints
+    FINLAND_RHETORIC_AVAILABLE = True
+    print("[Europe Backend] ✅ Finland rhetoric tracker loaded")
+except ImportError as e:
+    FINLAND_RHETORIC_AVAILABLE = False
+    print(f"[Europe Backend] ⚠️ Finland rhetoric tracker not available: {e}")
+
 # UK City of London & financial pulse (v1.9.3, Nov 4 2026 -- uk-stability.html's backend)
 try:
     from uk_city_pulse import register_uk_city_endpoints
@@ -792,6 +801,7 @@ TRAVEL_ADVISORY_CODES = {
     'latvia': ['LG'],           # FIPS 'LG' (ISO is LV). Dec 23 2026
     'estonia': ['EN'],          # FIPS 'EN' (ISO is EE). Dec 23 2026
     'bulgaria': ['BU'],         # FIPS 'BU' (ISO is BG). Dec 23 2026
+    'finland': ['FI'],          # FIPS 'FI' (matches ISO). Dec 24 2026
 }
 
 TRAVEL_ADVISORY_LEVELS = {
@@ -1117,7 +1127,13 @@ TARGET_BASELINES = {
     'bulgaria': {
         'base_adjustment': +4,
         'description': 'Black Sea NATO and EU state -- drones hit four ships near its coast in one week (Oct 2026); TurkStream, Russia\'s last gas pipeline into the EU, crosses it to Serbia and Hungary; Lukoil\'s Burgas refinery under a state administrator; PM Radev\'s majority government (since May 2026) held up EU sanctions and opposes a Russian visa ban; arms-depot sabotage history (GRU)'
-    }
+    },
+    # Dec 24 2026 -- Finland (Russia-front build #4). NATO's longest land
+    # border with Russia; same base as Poland and the Baltics (+5).
+    'finland': {
+        'base_adjustment': +5,
+        'description': 'Front-line NATO state with a 1,340 km border with Russia, closed since Dec 2023 (to end-2028); an object from the east shot down over central Finland (Dec 23 2026, type and origin unconfirmed); drones straying from Ukrainian strikes on Russian Baltic ports; the Gulf of Finland war at sea and cable cuts; Lapland facing the Kola Peninsula and NATO\'s Sweden-led land force in Rovaniemi'
+    },
 }
 
 # ========================================
@@ -1785,6 +1801,27 @@ TARGET_KEYWORDS = {
             'bulgaria', 'bulgarian', 'radev', 'varna', 'burgas', 'bulgaria russia',
         ]
     },
+    # Dec 24 2026 -- Finland (Russia-front build #4). The deep reading lives in
+    # rhetoric_tracker_finland.py; this entry feeds the Europe landing card.
+    # No bare 'Suomi' alone in the query tier; no 'finnish' alone in reddit.
+    'finland': {
+        # ── QUERY TIER (first 8 = the only keywords APIs ever see) ──
+        'keywords': [
+            'Finland', 'Finnish', 'Helsinki', 'Gulf of Finland',
+            'Finland Russia', 'Finland drone', 'Finland border', 'Lapland',
+            # ── RELEVANCE NET (v1.5 gate reads the FULL list) ──
+            'Alexander Stubb', 'Petteri Orpo', 'Antti Hakkanen', 'Finnish airspace', 'Finnish Air Force',
+            'Finnish Border Guard', 'Rovaniemi', 'Kouvola', 'Kotka', 'Loviisa', 'Porvoo', 'Pihtipudas',
+            'Estlink', 'Balticconnector', 'Kola Peninsula', 'Finland NATO', 'Finland sabotage',
+            # Finnish (native script -- the gate and native GDELT read these)
+            'Suomen', 'Venäjä', 'itäraja', 'drooni', 'ilmatila', 'Rajavartiolaitos', 'Puolustusvoimat',
+            # Russian (how Moscow frames it)
+            'Финляндия', 'Финляндии', 'Финский залив',
+        ],
+        'reddit_keywords': [
+            'finland', 'helsinki', 'gulf of finland', 'finland russia', 'stubb', 'orpo',
+        ]
+    },
 }
 
 # ========================================
@@ -1954,6 +1991,7 @@ REDDIT_SUBREDDITS = {
     'latvia': ['latvia', 'baltics', 'europe', 'geopolitics', 'worldnews'],          # Dec 23 2026
     'estonia': ['Eesti', 'baltics', 'europe', 'geopolitics', 'worldnews'],          # Dec 23 2026
     'bulgaria': ['bulgaria', 'europe', 'geopolitics', 'worldnews'],                  # Dec 23 2026
+    'finland': ['Finland', 'europe', 'geopolitics', 'worldnews', 'CredibleDefense'],   # Dec 24 2026
 }
 
 # ========================================
@@ -2291,7 +2329,8 @@ MILITARY_BOOST_TARGETS = {'ukraine', 'poland', 'turkey', 'greece', 'cyprus',
                           'uk',   # v1.9.2: Royal Navy / Akrotiri / South Atlantic posture
                           'romania',   # Dec 23 2026: ME military tracker 'romania' actor
                           'lithuania', 'latvia', 'estonia',   # Dec 23 2026: need the ME military tracker's Baltic actors (read nothing until then)
-                          'bulgaria'}   # Dec 23 2026: ME military tracker 'bulgaria' actor (ME PR with this build)
+                          'bulgaria',   # Dec 23 2026: ME military tracker 'bulgaria' actor
+                          'finland'}    # Dec 24 2026: ME military tracker 'finland' actor (ME PR with this build)
 
 
 def _read_military_cache():
@@ -2920,7 +2959,7 @@ def fetch_gdelt_articles(query, days=7, language='eng'):
     if _GDELT_GATEWAY:
         _lang_map_gw = {'eng': 'en', 'rus': 'ru', 'fra': 'fr', 'ukr': 'uk',
                         'pol': 'pl', 'dan': 'da', 'deu': 'de', 'ara': 'ar',
-                        'hun': 'hu', 'ron': 'ro', 'bel': 'be', 'bul': 'bg'}
+                        'hun': 'hu', 'ron': 'ro', 'bel': 'be', 'bul': 'bg', 'fin': 'fi'}
         _q = f"({query})" if ' OR ' in query else query
         raw = _gw_fetch(_q, language=language, timespan=f'{days}d',
                         maxrecords=75, label=f'europe/{language}')
@@ -2956,7 +2995,7 @@ def fetch_gdelt_articles(query, days=7, language='eng'):
             lang_map = {
                 'eng': 'en', 'rus': 'ru', 'fra': 'fr',
                 'ukr': 'uk', 'pol': 'pl', 'dan': 'da',
-                'deu': 'de', 'ara': 'ar', 'bul': 'bg'
+                'deu': 'de', 'ara': 'ar', 'bul': 'bg', 'fin': 'fi'
             }
             lang_code = lang_map.get(language, 'en')
 
@@ -3863,7 +3902,7 @@ def scan_european_flight_disruptions(all_articles):
             has_disruption = any(keyword in text for keyword in flight_keywords)
             has_europe_context = any(loc.lower() in text for loc in [
                 'ukraine', 'russia', 'poland', 'baltic', 'europe', 'european',
-                'greenland', 'denmark', 'moldova', 'romania', 'belarus', 'bulgaria',
+                'greenland', 'denmark', 'moldova', 'romania', 'belarus', 'bulgaria', 'finland',
                 'kaliningrad', 'crimea', 'kyiv', 'moscow', 'warsaw',
                 'nato', 'arctic',
                 'turkey', 'istanbul', 'ankara', 'incirlik',
@@ -3909,7 +3948,7 @@ def extract_destination(text):
         'Kaliningrad', 'Greenland', 'Iceland', 'Arctic',
         'Baltic', 'Estonia', 'Latvia', 'Lithuania',
         'Romania', 'Bucharest', 'Poland', 'Helsinki',
-        'Bulgaria', 'Varna', 'Burgas',
+        'Bulgaria', 'Varna', 'Burgas', 'Finland',
         'St. Petersburg', 'Saint Petersburg',
         'Turkey', 'Istanbul', 'Ankara', 'Antalya', 'Izmir',
         'Cyprus', 'Nicosia', 'Larnaca', 'Paphos', 'Limassol'
@@ -4074,6 +4113,15 @@ def _run_threat_scan(target, days=7):
                 days, 'bul'))
         except Exception as e:
             print(f"Bulgaria GDELT (bul) error: {e}")
+
+    # Finland (Dec 24 2026): one Finnish-language GDELT pass ('fin').
+    if target == 'finland':
+        try:
+            articles_gdelt_uk.extend(fetch_gdelt_articles(
+                'Suomi OR Venäjä OR itäraja OR drooni OR Suomenlahti',
+                days, 'fin'))
+        except Exception as e:
+            print(f"Finland GDELT (fin) error: {e}")
 
     articles_reddit = fetch_social_lane(
         target,
@@ -4315,6 +4363,15 @@ def _run_threat_scan(target, days=7):
                 'Bulgaria Russia OR "Black Sea" OR drone OR Radev OR TurkStream OR Lukoil', 'Bulgaria News'))
         except Exception as e:
             print(f"Bulgaria Google News error: {e}")
+
+    if target == 'finland':
+        # Dec 24 2026 -- one Google News pass (free, keyless). The rhetoric
+        # tracker runs its own wider set; this one only feeds the landing card.
+        try:
+            rss_articles.extend(fetch_google_news_rss(
+                'Finland Russia OR drone OR airspace OR border OR "Gulf of Finland" OR Lapland', 'Finland News'))
+        except Exception as e:
+            print(f"Finland Google News error: {e}")
 
     if target == 'uk':
         # v1.9.2 -- two Google News passes, one per City lens, plus one for the
@@ -4685,6 +4742,7 @@ def _run_threat_scan(target, days=7):
         'articles_uk': [a for a in all_articles if a.get('language') == 'uk'][:20],
         'articles_ro': [a for a in all_articles if a.get('language') == 'ro'][:20],
         'articles_bg': [a for a in all_articles if a.get('language') == 'bg'][:20],   # Dec 23 2026: Bulgaria
+        'articles_fi': [a for a in all_articles if a.get('language') == 'fi'][:20],   # Dec 24 2026: Finland
         'articles_reddit': [a for a in all_articles if a.get('source', {}).get('name', '').startswith('r/')][:20],
         'days_analyzed': days,
         'version': f'{EUROPE_BACKEND_VERSION}-europe'
@@ -5297,6 +5355,12 @@ if BALTICS_RHETORIC_AVAILABLE:
 if BULGARIA_RHETORIC_AVAILABLE:
     register_bulgaria_rhetoric_endpoints(app, force_gate=_public_force_allowed)
     print("[Europe Backend] ✅ Bulgaria rhetoric routes registered")
+
+# Register Finland rhetoric tracker (Dec 24 2026). Same engine; first scan
+# ~8 min after boot, then 12h; ?refresh is force-gated.
+if FINLAND_RHETORIC_AVAILABLE:
+    register_finland_rhetoric_endpoints(app, force_gate=_public_force_allowed)
+    print("[Europe Backend] ✅ Finland rhetoric routes registered")
 
 # Register UK City pulse (v1.9.3)
 if UK_CITY_AVAILABLE:
