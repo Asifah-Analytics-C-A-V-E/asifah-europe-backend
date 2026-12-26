@@ -1455,7 +1455,7 @@ def run_greece_rhetoric_scan(days=5):
     # theatre_level_platform is what the Europe BLUF reads, so re-sync it.
     try:
         import level_gate
-        result = level_gate.apply(result, 'greece', ladder=ESCALATION_LEVELS)
+        result = level_gate.apply(result, 'greece', ladder=ESCALATION_LEVELS, articles=articles)
         if (result.get('level_gate') or {}).get('held'):
             _plat, _ = _to_platform_level(result['theatre_level'])
             if _plat is not None:

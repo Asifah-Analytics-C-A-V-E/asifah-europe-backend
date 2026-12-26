@@ -1766,7 +1766,7 @@ def run_turkey_rhetoric_scan(force=False):
         import level_gate
         result['theatre_label'] = level_gate.PLATFORM_LADDER[result['theatre_level']][0]
         _platform = {k: {'label': v[0]} for k, v in level_gate.PLATFORM_LADDER.items()}
-        result = level_gate.apply(result, 'turkey', ladder=_platform)
+        result = level_gate.apply(result, 'turkey', ladder=_platform, articles=articles)
         _lv = int(result['theatre_level'])
         if _lv != _ALERT_ORDER.index(result['alert_level']) + 1:
             result['alert_level'] = _ALERT_ORDER[max(0, min(3, _lv - 1))]

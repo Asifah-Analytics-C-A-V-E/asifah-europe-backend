@@ -980,7 +980,7 @@ def run_greenland_rhetoric_scan(days=5):
     # theatre level, before anything is cached or written for other trackers.
     try:
         import level_gate
-        result = level_gate.apply(result, 'greenland', ladder=ESCALATION_LEVELS)
+        result = level_gate.apply(result, 'greenland', ladder=ESCALATION_LEVELS, articles=articles)
         result['is_sovereignty_crisis'] = result.get('theatre_level', 0) >= 3
     except Exception as _lg_err:
         print(f'[Greenland Rhetoric] level gate skipped: {str(_lg_err)[:80]}')

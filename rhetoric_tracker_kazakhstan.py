@@ -1231,7 +1231,7 @@ def run_kazakhstan_rhetoric_scan(force=False):
         import level_gate
         result['theatre_label'] = level_gate.PLATFORM_LADDER[result['theatre_level']][0]
         _platform = {k: {'label': v[0]} for k, v in level_gate.PLATFORM_LADDER.items()}
-        result = level_gate.apply(result, 'kazakhstan', ladder=_platform)
+        result = level_gate.apply(result, 'kazakhstan', ladder=_platform, articles=articles)
         _lv = int(result['theatre_level'])
         if _lv != _SPOKE_LEVEL_BY_ALERT.get(result['alert_level']):
             result['alert_level'] = ('critical' if _lv >= 4 else 'high' if _lv == 3

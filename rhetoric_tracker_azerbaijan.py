@@ -855,7 +855,7 @@ def run_azerbaijan_rhetoric_scan(days=5):
     # theatre level, before anything is cached or written for other trackers.
     try:
         import level_gate
-        result = level_gate.apply(result, 'azerbaijan', ladder=ESCALATION_LEVELS)
+        result = level_gate.apply(result, 'azerbaijan', ladder=ESCALATION_LEVELS, articles=articles)
     except Exception as _lg_err:
         print(f'[Azerbaijan Rhetoric] level gate skipped: {str(_lg_err)[:80]}')
     return result

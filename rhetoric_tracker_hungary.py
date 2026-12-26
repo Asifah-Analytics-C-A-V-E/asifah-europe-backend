@@ -1448,7 +1448,7 @@ def run_hungary_scan():
     # theatre level, before anything is cached or written for other trackers.
     try:
         import level_gate
-        result = level_gate.apply(result, 'hungary', ladder=ESCALATION_LEVELS)
+        result = level_gate.apply(result, 'hungary', ladder=ESCALATION_LEVELS, articles=articles)
         theatre['theatre_level'] = result.get('theatre_level', theatre['theatre_level'])
         theatre['theatre_label'] = result.get('theatre_label', theatre['theatre_label'])
         result['theatre_icon'] = ESCALATION_LEVELS.get(theatre['theatre_level'], {}).get(
