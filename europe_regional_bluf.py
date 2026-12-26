@@ -1138,9 +1138,13 @@ def _determine_regional_posture(trackers):
 # ============================================================
 # BLUF PROSE
 # ============================================================
-def _build_bluf_prose(posture, trackers):
+def _build_bluf_prose(posture, trackers, reasons=None):
     """
     Generate the regional prose paragraph -- country-named, estimative voice.
+
+    Dec 24 2026: `reasons` ({theatre: level_reasons.build(...)}) says why each
+    country is at its level in plain words. Where a country has one, it takes
+    the place of the lead signal, the vector list and the estimative tail.
 
     v3.4.0 prose rewrite (Jun 2026):
       - Every live tracker is NAMED, highest pressure first. Countries at
@@ -1205,6 +1209,7 @@ def _build_bluf_prose(posture, trackers):
     )
     baseline_names = []
 
+    reasons = reasons or {}
     for theatre, data in ordered:
         threat = data['levels'].get('threat', 0)
         score  = data.get('score', 0)
@@ -1212,13 +1217,19 @@ def _build_bluf_prose(posture, trackers):
         name   = _display_name(theatre)
         lead   = _lead_signal_plain(theatre, data)
         raw    = data.get('raw', {}) or {}
+        why    = ((reasons.get(theatre) or {}).get('reason') or '').strip().rstrip('.')
+        if why and threat >= 1 and theatre != 'turkey':
+            parts.append(f"{name} -- {_ts_level(threat)} -- {why}.")
+            continue
 
         # ---- Turkey: swing-state framing, always named ----
         if theatre == 'turkey':
             sentence = (
                 f"Turkey (swing-state watch) at {_ts_level(threat)}"
             )
-            if lead:
+            if why:
+                sentence += f" -- {why}"
+            elif lead:
                 sentence += f" -- lead signal: {lead}"
             sentence += (
                 ". The indicator that matters here is alignment divergence -- "
@@ -1868,6 +1879,20 @@ def build_regional_bluf(force=False):
         return _build_fresh()
 
 
+def _level_reasons(trackers):
+    """{theatre: reason} -- why each country is at the level this summary shows,
+    in plain words (level_reasons.py, Dec 24 2026). Reads only the saved
+    tracker results. Never raises; a missing reason leaves the old wording."""
+    try:
+        import level_reasons
+        entries = {t: (d.get('raw') or {}, (d.get('levels') or {}).get('threat', 0), None)
+                   for t, d in (trackers or {}).items()}
+        return {t: r for t, r in level_reasons.build_region(entries).items() if r}
+    except Exception as e:
+        print(f"[Europe BLUF] level reasons unavailable: {str(e)[:160]}")
+        return {}
+
+
 def _build_fresh():
     """Build the Europe regional BLUF from the tracker caches (the old body)."""
     print('[Europe BLUF v3.5.1] Building regional BLUF from all Europe tracker caches...')
@@ -1887,7 +1912,10 @@ def _build_fresh():
             }
 
         posture     = _determine_regional_posture(trackers)
-        bluf        = _build_bluf_prose(posture, trackers)
+        # Dec 24 2026: why each country is at its level, in plain words. The map
+        # panel and the country cards read theatre_summary[t]['level_reason'].
+        level_reasons_by_theatre = _level_reasons(trackers)
+        bluf        = _build_bluf_prose(posture, trackers, reasons=level_reasons_by_theatre)
         all_signals = _build_signals(posture, trackers)            # v2.3.0: full pool
 
         # ── LAYER 2 (v3.5.1 Oct 6 2026) ──────────────────────────────────
@@ -1933,6 +1961,7 @@ def _build_fresh():
                 # stability vocabulary would assert something it cannot know.
                 'article_count':    _extract_article_count(data.get('raw', {}) or {}),
                 'vector_levels':    _extract_vector_levels(data.get('raw', {}) or {}),
+                'level_reason':     level_reasons_by_theatre.get(t),
             }
 
         scores = [t.get('score', 0) for t in theatre_summary.values()]
