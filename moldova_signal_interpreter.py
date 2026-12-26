@@ -28,12 +28,14 @@ Estimative voice, precedent-anchored, never "will". Absence-honest: energy
 convergence gates (structural energy stress counts only alongside a live vector).
 """
 
+import re
 from datetime import datetime, timezone
 
 from europe_evidence import (build_corpus, score_line, score_green, find, outlet_level,
                              corpus_health, STATUS_LEVEL, line_level)
 
-INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: strict corpus (whole words, no publisher name); one-outlet APPROACHING reads L2
+INTERPRETER_VERSION = '1.3.0'   # Dec 26 2026: drone debris in Moldova stops at L3; L4 needs harm in Moldova
+# 1.2.0 Dec 24 2026: strict corpus (whole words, no publisher name); one-outlet APPROACHING reads L2
 THIN_MIN_ARTICLES = 20
 
 DISCLAIMER = (
@@ -328,12 +330,91 @@ def _election_clock(scan_data):
                      'interference spikes against the calendar, not in isolation.')}
 
 
+# Dec 26 2026 ruling: Moldova is L3 with more outlets. A Russian drone that
+# crosses Moldova or falls there during strikes on Ukraine is the war spilling
+# over, not an attack on Moldova, so the airspace line stops at L3 however many
+# outlets report it. It reads L4 only when two or more outlets report harm IN
+# Moldova: people killed or hurt, or a building or site damaged. The harm must be
+# placed in Moldova: the story is cut into clauses, and a harm clause counts only
+# when it names Moldova or a Moldovan place, or names no place and follows a
+# clause that named Moldova. A clause that names Ukraine, Odesa or another
+# country (Russia aside: the drones are Russian) places the harm there. A clause
+# naming Moldova and another country is not counted. "No one was hurt" never counts.
+_HARM_WORDS = ('killed', 'kills', 'kill', 'dead', 'died', 'injured', 'injuring', 'wounded', 'hurt',
+               'casualties', 'damaged', 'damaging', 'destroyed', 'set fire',
+               'morti', 'mort', 'raniti', 'ranit', 'ranite', 'victime', 'avariat', 'avariata', 'avariate',
+               'distrus', 'distrusa',
+               'погиб', 'погибли', 'ранен', 'ранены', 'пострадал', 'пострадали', 'поврежден', 'повреждены',
+               'разрушен', 'загинув', 'загинули', 'поранено', 'пошкоджено', 'постраждали')
+_NO_HARM = ('no one was', 'nobody was', 'no injuries', 'no casualties', 'no victims', 'without casualties',
+            'no damage', 'not injured', 'not hurt', 'nu au fost victime', 'fara victime', 'nu sunt victime',
+            'nimeni nu a fost', 'никто не пострадал', 'без пострадавших', 'жертв нет', 'без жертв',
+            'никто не погиб', 'ніхто не постраждав')
+_MOLDOVA = ('moldova', 'moldovan', 'chisinau', 'kishinev', 'soroca', 'balti', 'ocnita', 'briceni', 'edinet',
+            'cahul', 'ungheni', 'orhei', 'comrat', 'gagauzia', 'transnistria', 'tiraspol', 'tighina', 'causeni',
+            'stefan voda', 'giurgiulesti', 'palanca', 'naslavcea', 'otaci', 'republica moldova',
+            'молдов', 'кишинев', 'кишинів', 'бельц', 'приднестров', 'придністров', 'тирасполь', 'кагул', 'окниц')
+_ELSEWHERE = ('ukraine', 'ukrainian', 'odesa', 'odessa', 'izmail', 'kyiv', 'kiev', 'kharkiv', 'mykolaiv',
+              'kherson', 'romania', 'romanian', 'galati', 'tulcea', 'poland', 'belarus',
+              'ucraina', 'ucrainean', 'ucraineni', 'odesei', 'ismail', 'romaniei', 'galati',
+              'украин', 'одесс', 'измаил', 'киев', 'харьков', 'николаев', 'херсон', 'румын',
+              'україн', 'одес', 'ізмаїл', 'київ', 'харків', 'миколаїв')
+_CLAUSE_CUT = re.compile(r"[.;:!?,()\n\u2013\u2014]| - | after | while | amid | following | as | when | but "
+                         r"| dupa | in timp ce | pe fondul | после | пока | на фоне | после того как | на тлі | після ")
+AIRSPACE_CAP = 3
+
+
+def _harm_in_moldova(text, drone_terms=None):
+    """True when the text places harm (people hurt, property damaged) in Moldova."""
+    from evidence_rules import phrase_in
+    from europe_evidence import norm
+
+    def has(terms, clause):
+        return any(phrase_in(norm(t), clause) for t in terms)
+    text = norm(text)
+    if any(norm(t) in text for t in _NO_HARM):
+        return False
+    place = None
+    for clause in _CLAUSE_CUT.split(' %s ' % text):
+        md, away = has(_MOLDOVA, clause), has(_ELSEWHERE, clause)
+        here = 'mixed' if (md and away) else 'away' if away else 'md' if md else place
+        if here == 'md' and has(_HARM_WORDS, clause):
+            return True
+        place = here
+    return False
+
+
+def _airspace_harm_outlets(corpus):
+    """Outlets whose story names a drone in Moldova (an airspace phrase) and places harm there."""
+    try:
+        from europe_evidence import _has, _counts, norm
+        rl = next(r for r in RED_LINES if r['id'] == 'airspace_violation')
+        drone = [norm(t) for t in rl['triggers_breached'] + rl['triggers_approaching']]
+        outlets = set()
+        for it in corpus:
+            if not _counts(it) or not any(_has(t, it) for t in drone):
+                continue
+            if _harm_in_moldova(it.get('text') or ''):
+                outlets.add(it['outlet'])
+        return len(outlets)
+    except Exception:
+        return 0
+
+
+def _line_level(r):
+    """line_level() with the Dec 26 airspace cap."""
+    v = line_level(r)
+    if (r or {}).get('id') == 'airspace_violation' and int(r.get('harm_outlets') or 0) < 2:
+        v = min(v, AIRSPACE_CAP)
+    return v
+
+
 def _russia_pressure(red_lines):
     """Level for spoke:russia:moldova -- the strongest corroborated lever, capped L4.
     Moldova is an inbound target, not a war: L5 is never asserted here."""
     lv, top = 0, None
     for r in red_lines:
-        v = line_level(r)   # Dec 24 2026: one outlet APPROACHING reads L2, not L3
+        v = _line_level(r)   # Dec 24 2026: one outlet APPROACHING reads L2; Dec 26: airspace cap
         if v > lv or (v == lv and top and r['severity'] > top['severity']):
             lv, top = v, r
     return {'level': min(4, lv),
@@ -348,7 +429,7 @@ def _actor_levels(scan_data, red_lines):
                    if not a.get('co_credit')}
         outlets.discard('')
         vol = min(2, len(outlets))
-        line_lv = max([line_level(_rl(red_lines, rid))   # Dec 24 2026: two outlets for L3
+        line_lv = max([_line_level(_rl(red_lines, rid))   # Dec 24 2026: two outlets for L3; Dec 26 airspace cap
                        for rid in ACTOR_LINES.get(key, [])] or [0])
         lv = max(vol, line_lv)
         if key in ('eu_accession', 'moldovan_government', 'energy_complex'):
@@ -502,6 +583,9 @@ def interpret_signals(scan_data):
         health = corpus_health(scan_data, corpus, THIN_MIN_ARTICLES)
         thin = health['thin']
         red_lines = _score_red_lines(corpus)
+        _air = _rl(red_lines, 'airspace_violation')
+        if _air:
+            _air['harm_outlets'] = _airspace_harm_outlets(corpus)   # Dec 26 2026: L4 needs harm in Moldova
         green_lines = _score_green_lines(corpus)
 
         energy = _vector(scan_data, red_lines, 'energy_cutoff', 'energy_complex',
