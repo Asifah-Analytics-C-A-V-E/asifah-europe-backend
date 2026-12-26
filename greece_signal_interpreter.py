@@ -155,6 +155,27 @@ def _build_so_what(scan_data):
 
     bluf = _build_bluf(dominant, dom_lvl, dip, military, migration)
 
+    # v1.1.0 (Dec 24 2026): the path above L2. When two outlets back a Cyprus
+    # status-quo move, an Athens-Ankara confrontation over Lebanon or an armed
+    # incident, that is the read, in plain words.
+    sev = scan_data.get('severity_path') or {}
+    sev_lv = int(sev.get('level') or 0)
+    if sev_lv >= 3:
+        what = '; '.join(sev.get('labels') or []) or 'A change above L2'
+        n = len(sev.get('outlets') or [])
+        scenario = what
+        bluf = 'Greece is at L%d: %s, reported by %d outlets this week.' % (sev_lv, what.lower(), n)
+        assessment = ('%s is what lifts Greece above L2 this week, on %d outlets. Article volume '
+                      'alone stops at L2; this level comes from what the stories report. %s'
+                      % (what, n, assessment))
+
+    # Greek verifiers for Lebanon: a diplomatic, de-escalatory step. Never a level.
+    ver = scan_data.get('verifier_track') or {}
+    if ver.get('active'):
+        assessment += (' Greek verifiers for Lebanon are in the news this week. Greece taking part as '
+                       'a third-party verifier is a diplomatic step toward de-escalation and does not '
+                       'raise its level.')
+
     return {
         'scenario':         scenario,
         'assessment':       assessment,
@@ -190,7 +211,7 @@ def interpret_signals(scan_data):
             'rumint':              {'active': False, 'band': 'off', 'label': '',
                                     'driver': '', 'framing': 0, 'specificity': 0,
                                     'reception': 0, 'corroboration': 0},
-            'interpreter_version': '1.0.0',
+            'interpreter_version': '1.1.0',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
     except Exception as e:
@@ -217,6 +238,18 @@ def build_top_signals(scan_data):
     dip       = scan_data.get('diplomatic_track', {}) or {}
     actors    = scan_data.get('actors', {}) or {}
     pri = 1
+
+    # 0. v1.1.0: what lifted Greece above L2, with the headline behind it
+    sev = scan_data.get('severity_path') or {}
+    if int(sev.get('level') or 0) >= 3:
+        lead = (sev.get('stories') or [{}])[0]
+        signals.append({
+            'priority':   pri,
+            'short_text': '%s (L%d, %d outlets)' % ('; '.join(sev.get('labels') or []),
+                                                     sev['level'], len(sev.get('outlets') or [])),
+            'long_text':  (lead.get('title') or '')[:200],
+            'category':   'severity_path',
+        }); pri += 1
 
     # 1. Hottest vector with an article behind it
     dominant = max(levels, key=lambda k: levels[k]) if levels else None
@@ -262,4 +295,15 @@ def build_top_signals(scan_data):
             'category':   'diplomatic_track',
         }); pri += 1
 
-    return signals[:5]
+    # 5. v1.1.0: Greek verifiers for Lebanon -- diplomatic, never a level
+    ver = scan_data.get('verifier_track') or {}
+    if ver.get('active'):
+        signals.append({
+            'priority':   pri,
+            'short_text': 'Diplomatic: ' + ver.get('scenario', 'Greek verifiers for Lebanon'),
+            'long_text':  ('Greece as a third-party verifier under the Lebanon-Israel framework: a '
+                           'de-escalatory, diplomatic step. It does not raise a level.')[:200],
+            'category':   'diplomatic_verifier',
+        }); pri += 1
+
+    return signals[:6]

@@ -114,8 +114,8 @@ ESCALATION_LEVELS = {
     0: {'label': 'Baseline',      'color': '#6b7280', 'description': 'Routine diplomatic noise - no active friction'},
     1: {'label': 'Rhetoric',      'color': '#3b82f6', 'description': 'Statements, declarations, framing - no concrete moves'},
     2: {'label': 'Pressure',      'color': '#f59e0b', 'description': 'Concrete moves - drills, NAVTEX, deals, deportations, protests'},
-    3: {'label': 'Crisis',        'color': '#f97316', 'description': 'Significant escalation - formal protest, incident, talks strain'},
-    4: {'label': 'Confrontation', 'color': '#ef4444', 'description': 'Crisis-level - militarized incident, recall, casus belli activation'},
+    3: {'label': 'Crisis',        'color': '#f97316', 'description': 'A real change, on two outlets: a Cyprus status-quo move (Varosha, recognition of the north, a naval standoff) or Athens and Ankara openly at odds over Lebanon'},
+    4: {'label': 'Confrontation', 'color': '#ef4444', 'description': 'An armed incident, on two outlets, including an attack on Greek personnel'},
     5: {'label': 'Rupture',       'color': '#b91c1c', 'description': 'Maximal - kinetic, detente collapse, ambassadorial recall'},
 }
 
@@ -355,6 +355,333 @@ DIPLOMATIC_KEYWORDS = [
     'mitsotakis erdogan', 'erdogan mitsotakis', 'greece turkey friendship',
     'greece turkey thaw', 'athens ankara dialogue',
 ]
+
+
+# ============================================
+# THE PATH ABOVE L2 (v1.4.0, Dec 24 2026)
+# ============================================
+# Since 1.3.0 every Greece level is a story count, and a count stops at L2.
+# What Rachel decided (Dec 24) can lift Greece higher, on this week's news
+# carried by TWO different outlets:
+#   L3  a real change in Cyprus's status quo: a move on Varosha, recognition of
+#       the north, annexation steps, or a naval standoff with Turkish ships; or
+#       Athens and Ankara openly confronting each other over Lebanon.
+#   L4  an armed incident, including an attack on Greek personnel.
+# One outlet holds at L2. Old stories, outlet names and hypotheticals ("could",
+# "denies") never count. Turkey is Greece's main counterpart line, so the
+# Turkey-linked moves also set the Turkey axis (and the spoke:turkey:greece line).
+#
+# VERIFIERS ARE DIPLOMACY. Greece sending troops or civilians as third-party
+# verifiers under the Lebanon-Israel framework is a de-escalatory move toward
+# peace. Those stories never raise a level: they leave the six vector counts
+# and the escalation rules ("troops", "deploy", "force", "mission",
+# "contingent" are not escalation words there) and show on the diplomatic
+# verifier line instead. An attack ON Greek verifiers is still an armed
+# incident (L4).
+
+def _w(phrase, text):
+    """Whole-word match with no endings ('drills' is not in 'drillship').
+    Other scripts match as written."""
+    if not phrase:
+        return False
+    if not re.match(r'^[\x00-\x7f]+$', phrase):
+        return phrase in text
+    return re.search(r'(?<![a-z0-9])' + re.escape(phrase) + r'(?![a-z0-9])', text) is not None
+
+
+def _any(words, text, loose=False):
+    f = _ER.phrase_in if loose else _w
+    return next((w for w in words if f(w, text)), None)
+
+
+GR_ANCHOR = ['greece', 'greek', 'athens', 'hellenic', 'mitsotakis', 'gerapetritis', 'dendias',
+             '\u03b5\u03bb\u03bb\u03ac\u03b4', '\u03b5\u03bb\u03bb\u03b7\u03bd', '\u03b1\u03b8\u03ae\u03bd\u03b1',
+             'yunanistan', 'yunan']
+TR_ANCHOR = ['turkey', 'turkish', 't\u00fcrkiye', 'turkiye', 'ankara', 'erdogan', 'erdo\u011fan', 'fidan',
+             '\u03c4\u03bf\u03c5\u03c1\u03ba', '\u03ac\u03b3\u03ba\u03c5\u03c1\u03b1']
+LB_ANCHOR = ['lebanon', 'lebanese', 'beirut', '\u03bb\u03af\u03b2\u03b1\u03bd', 'l\u00fcbnan', 'lubnan']
+CY_ANCHOR = ['cyprus', 'cypriot', 'varosha', 'maras', 'famagusta', 'trnc', 'kktc', 'nicosia',
+             '\u03ba\u03cd\u03c0\u03c1', '\u03ba\u03c5\u03c0\u03c1', '\u03b2\u03b1\u03c1\u03ce\u03c3\u03b9\u03b1',
+             '\u03b1\u03bc\u03bc\u03cc\u03c7\u03c9\u03c3\u03c4', 'k\u0131br\u0131s', 'kibris', 'mara\u015f']
+NORTH_STATE = ['trnc', 'kktc', 'northern cyprus', 'north cyprus', 'turkish cypriot state',
+               'turkish republic of northern cyprus', 'breakaway state', 'breakaway north']
+SEA_THEATRE = CY_ANCHOR + ['aegean', 'kasos', 'karpathos', 'crete', 'kastellorizo', 'imia', 'greek waters',
+                           'territorial waters', 'eez', 'continental shelf', 'interconnector',
+                           'great sea interconnector', 'cable ship', 'cable-laying',
+                           '\u03b1\u03b9\u03b3\u03b1\u03af', '\u03ba\u03ac\u03c3']
+
+# Cyprus status-quo moves (L3). The move word must be in the headline.
+RECOGNITION_WORDS = ['recognises', 'recognizes', 'recognised', 'recognized', 'recognise', 'recognize',
+                     'grants recognition', 'extends recognition', 'formal recognition',
+                     'diplomatic relations with']
+RECOGNITION_RHETORIC = ['calls for', 'calls on', 'urges', 'urged', 'seeks', 'push for', 'pushes for',
+                        'demands', 'appeals', 'lobbies', 'campaign']
+VAROSHA_WORDS = ['varosha', 'maras', 'mara\u015f', '\u03b2\u03b1\u03c1\u03ce\u03c3\u03b9\u03b1']
+VAROSHA_MOVES = ['reopen', 'reopens', 'reopening', 'reopened', 'opens', 'opening', 'opened',
+                 'resettle', 'resettlement', 'settlers', 'handover', 'hand over', 'new phase',
+                 'second phase', 'expands', 'expansion', 'construction', 'zoning', 'returns to']
+ANNEX_WORDS = ['annex', 'annexes', 'annexed', 'annexation', 'integration into turkey', 'integrate into turkey',
+               'province of turkey', '\u03c0\u03c1\u03bf\u03c3\u03ac\u03c1\u03c4\u03b7\u03c3']
+NAVAL_WORDS = ['warship', 'warships', 'frigate', 'frigates', 'corvette', 'corvettes', 'navy', 'naval',
+               'coast guard', 'coastguard', 'submarine', 'research vessel', 'survey vessel', 'survey ship',
+               'drillship', 'cable ship', 'vessel', 'vessels', 'ship', 'ships',
+               '\u03c0\u03bf\u03bb\u03b5\u03bc\u03b9\u03ba', '\u03c6\u03c1\u03b5\u03b3\u03ac\u03c4']
+STANDOFF_WORDS = ['standoff', 'stand-off', 'face-off', 'faceoff', 'shadow', 'shadows', 'shadowed',
+                  'shadowing', 'intercept', 'intercepts', 'intercepted', 'harass', 'harassed', 'harasses',
+                  'harassment', 'blocked', 'blocks', 'blocking', 'blockade', 'rammed', 'rams', 'ramming',
+                  'turned back', 'turns back', 'warned off', 'chased', 'chases', 'tense encounter',
+                  'confront', 'confronts', 'confronted', 'confrontation', 'obstruct', 'obstructs',
+                  'obstructed', 'escorted away']
+
+# Athens and Ankara openly confronting each other over Lebanon (L3).
+CONFRONT_WORDS = ['warns', 'warned', 'condemns', 'condemned', 'slams', 'slammed', 'protests', 'protested',
+                  'objects', 'objected', 'rejects', 'rejected', 'accuses', 'accused', 'blasts', 'criticises',
+                  'criticizes', 'criticised', 'criticized', 'rebukes', 'rebuked', 'opposes', 'opposed',
+                  'vetoes', 'vetoed', 'blocks', 'blocked', 'summons', 'summoned', 'demarche', 'row', 'rift',
+                  'spat', 'clash', 'clashes', 'standoff', 'tension', 'tensions', 'dispute', 'feud', 'spar',
+                  'spars', 'lashes out', 'hits out', 'threatens', 'threatened']
+
+# Armed incidents (L4). Greece-Turkey: both named in the headline.
+ARMED_WORDS = ['opened fire', 'open fire', 'opens fire', 'fired on', 'fires on', 'fired at', 'fires at',
+               'firing on', 'shots fired', 'warning shots', 'exchange of fire', 'exchanged fire',
+               'exchange fire', 'gunfire', 'shot down', 'shoots down', 'armed clash', 'armed clashes',
+               'military clash', 'naval clash', 'sank', 'sinks', 'sunk', 'torpedoed', 'missile strike',
+               'airstrike', 'air strike', 'killed', 'wounded']
+# An attack on Greek personnel, by anyone.
+PERSONNEL = ['greek soldier', 'greek soldiers', 'greek troops', 'greek peacekeeper', 'greek peacekeepers',
+             'greek personnel', 'greek sailors', 'greek navy', 'greek frigate', 'greek warship',
+             'greek officer', 'greek officers', 'greek observers', 'greek monitors', 'greek verifiers',
+             'greek contingent', 'greek military', 'greek army', 'greek armed forces', 'greek coast guard',
+             'greek coastguard', 'greek pilot', 'greek pilots', 'greek fighter jet', 'greek jet',
+             'greek diplomat', 'greek diplomats', 'greek embassy', 'greek consulate', 'hellenic navy',
+             'hellenic army', 'hellenic air force', 'hellenic coast guard',
+             '\u03ad\u03bb\u03bb\u03b7\u03bd\u03b5\u03c2 \u03c3\u03c4\u03c1\u03b1\u03c4\u03b9\u03ce\u03c4',
+             '\u03b5\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ae \u03c6\u03c1\u03b5\u03b3\u03ac\u03c4\u03b1']
+ATTACK_WORDS = ['attacked', 'attack on', 'attacks on', 'under attack', 'come under fire', 'came under fire',
+                'comes under fire', 'under fire',
+                'fired on', 'fired at', 'fires at', 'fires on', 'shot at', 'shot dead', 'killed', 'wounded',
+                'injured', 'ambushed', 'ambush', 'targeted', 'struck', 'hit by', 'drone strike',
+                'missile strike', 'roadside bomb', 'explosion', 'blast', 'shelled', 'shelling', 'hostage',
+                'kidnapped', 'abducted']
+NOT_ARMED = ['accident', 'crash', 'crashed', 'collision', 'training', 'exercise', 'drowned', 'earthquake',
+             'wildfire', 'traffic', 'tourist', 'tourists', 'football', 'fans', 'hooligans', 'murder',
+             'under fire over', 'under fire for', 'migrant', 'migrants', 'refugee', 'refugees', 'asylum',
+             'smuggler', 'smugglers', 'smuggling', 'dinghy', 'rescue', 'rescued', 'shipwreck',
+             '\u03bc\u03b5\u03c4\u03b1\u03bd\u03ac\u03c3\u03c4', '\u03c0\u03c1\u03cc\u03c3\u03c6\u03c5\u03b3']
+NOT_NAVAL = ['migrant', 'migrants', 'refugee', 'refugees', 'asylum', 'smuggler', 'smugglers', 'smuggling',
+             'dinghy', 'rescue', 'rescued', 'shipwreck', 'fishing boat', 'fishermen',
+             '\u03bc\u03b5\u03c4\u03b1\u03bd\u03ac\u03c3\u03c4', '\u03c0\u03c1\u03cc\u03c3\u03c6\u03c5\u03b3']
+# A story that only says it might happen, or that it did not.
+NOT_YET = ['could', 'would', 'might', 'if', 'what if', 'risk of', 'fear', 'fears', 'feared', 'scenario',
+           'threatens to', 'threatened to', 'vows to', 'warns of', 'warned of', 'denies', 'denied',
+           'rules out', 'ruled out', 'no plans', 'not recognise', 'not recognize', 'never recognise',
+           'never recognize', 'refuses to recognise', 'refuses to recognize', 'will not']
+OLD_STORY = ['anniversary', 'years ago', 'years since', 'commemorat', 'remembrance', 'on this day',
+             'documentary', 'museum', 'history of', 'flashback']
+
+# Verifier / peacekeeping stories (diplomatic, never escalation).
+VERIFY_WORDS = ['verifier', 'verifiers', 'verification', 'verify', 'monitor', 'monitors', 'monitoring',
+                'observer', 'observers', 'peacekeeper', 'peacekeepers', 'peacekeeping', 'unifil',
+                'international force', 'multinational force', 'stabilisation force', 'stabilization force',
+                'third-party', 'third party', 'help enforce', 'enforce the agreement', 'enforce agreement',
+                'enforcement mechanism', 'monitoring mechanism', 'verification mechanism',
+                '\u03b5\u03b9\u03c1\u03b7\u03bd\u03b5\u03c5\u03c4', '\u03c0\u03b1\u03c1\u03b1\u03c4\u03b7\u03c1\u03b7\u03c4',
+                '\u03b5\u03c0\u03b1\u03bb\u03b7\u03b8\u03b5\u03c5']
+
+_WEAK_VERIFY = {'verify', 'monitor', 'monitors', 'monitoring', 'observer', 'observers', 'help enforce',
+                'enforce the agreement', 'enforce agreement',
+                '\u03c0\u03b1\u03c1\u03b1\u03c4\u03b7\u03c1\u03b7\u03c4'}
+STRONG_VERIFY = [w for w in VERIFY_WORDS if w not in _WEAK_VERIFY]
+
+
+def _texts(art):
+    head = _ER.headline_of(art).lower()
+    body = (art.get('body') or _ER.match_text(art)).lower()
+    return head, body
+
+
+def _is_old(head):
+    if _any(OLD_STORY, head, loose=True):
+        return True
+    try:
+        from tracker_discipline import historical
+        return historical(head) and not re.search(r'since (?:19|20)\d\d', head)
+    except Exception:
+        return False
+
+
+def _armed_hit(head, body):
+    """(level 4, kind, phrase) for an armed incident, or None."""
+    if _any(NOT_ARMED, head + ' ' + body):
+        return None
+    if _any(NOT_YET, head):
+        return None
+    gr_h = _any(GR_ANCHOR, head, loose=True) or _any(CY_ANCHOR, head, loose=True)
+    if gr_h and _any(TR_ANCHOR, head, loose=True):
+        w = _any(ARMED_WORDS, head)
+        if w:
+            return 4, 'greece_turkey_armed_incident', w
+    p = _any(PERSONNEL, head)
+    if p:
+        w = _any(ATTACK_WORDS, head)
+        if w:
+            return 4, 'attack_on_greek_personnel', '%s / %s' % (p, w)
+    return None
+
+
+def _is_peacekeeping(head, body):
+    """A verifier or peacekeeping story, with no attack in its headline. The
+    plain words (monitor, observer, verify) count only in a Lebanon story, so
+    "Greece monitoring arrivals" or "navy monitors a Turkish ship" is not one."""
+    text = head + ' ' + body
+    if not (_any(STRONG_VERIFY, text) or
+            (_any(VERIFY_WORDS, text) and _any(LB_ANCHOR, text, loose=True))):
+        return False
+    return _armed_hit(head, body) is None
+
+
+def _verifier_story(head, body):
+    """Greece + Lebanon + a verifier/monitoring/peacekeeping word: the diplomatic line."""
+    text = head + ' ' + body
+    return (_any(GR_ANCHOR, text, loose=True) is not None and _any(LB_ANCHOR, text, loose=True) is not None
+            and _is_peacekeeping(head, body))
+
+
+def _severity_of(art):
+    """(level, kind, phrase) for one story; (0, '', '') when it sets nothing above L2."""
+    head, body = _texts(art)
+    text = head + ' ' + body
+    if not head or _is_old(head):
+        return 0, '', ''
+    armed = _armed_hit(head, body)
+    if armed:
+        return armed
+    # Athens and Ankara openly at odds over Lebanon: Greece, Turkey, Lebanon and
+    # the confrontation word all in the headline.
+    if (_any(GR_ANCHOR, head, loose=True) and _any(TR_ANCHOR, head, loose=True)
+            and _any(LB_ANCHOR, head, loose=True)
+            and not _any(['could', 'would', 'might', 'what if', 'denies', 'denied', 'rules out',
+                          'ease', 'eases', 'easing', 'thaw', 'calm', 'detente', 'rapprochement',
+                          'resolve', 'resolved', 'agree', 'agrees', 'agreed'], head)):
+        w = _any(CONFRONT_WORDS, head)
+        if w:
+            return 3, 'greece_turkey_confrontation_over_lebanon', w
+    # A verifier or peacekeeping story sets nothing else.
+    if _is_peacekeeping(head, body):
+        return 0, '', ''
+    if _any(NOT_YET, head):
+        return 0, '', ''
+    if _any(CY_ANCHOR, head, loose=True):
+        w = _any(RECOGNITION_WORDS, head)
+        if w and _any(NORTH_STATE, text) and not _any(RECOGNITION_RHETORIC, head):
+            return 3, 'cyprus_recognition_of_the_north', w
+        if _any(VAROSHA_WORDS, head):
+            w = _any(VAROSHA_MOVES, head)
+            if w:
+                return 3, 'cyprus_varosha_move', w
+        w = _any(ANNEX_WORDS, head)
+        if w and (_any(TR_ANCHOR, text, loose=True) or _any(NORTH_STATE, text)):
+            return 3, 'cyprus_annexation_step', w
+    # Naval standoff with Turkish ships around Cyprus or in Greek waters.
+    if (_any(TR_ANCHOR, head, loose=True) and _any(NAVAL_WORDS, head)
+            and not _any(NOT_NAVAL, text)
+            and (_any(GR_ANCHOR, text, loose=True) or _any(CY_ANCHOR, text, loose=True))
+            and _any(SEA_THEATRE, text, loose=True)):
+        w = _any(STANDOFF_WORDS, head)
+        if w:
+            return 3, 'naval_standoff', w
+    return 0, '', ''
+
+
+SEVERITY_LABEL = {
+    'cyprus_recognition_of_the_north': 'Cyprus: recognition of the north',
+    'cyprus_varosha_move': 'Cyprus: a move on Varosha',
+    'cyprus_annexation_step': 'Cyprus: an annexation step',
+    'naval_standoff': 'Naval standoff with Turkish ships',
+    'greece_turkey_confrontation_over_lebanon': 'Athens and Ankara at odds over Lebanon',
+    'greece_turkey_armed_incident': 'Armed incident between Greece and Turkey',
+    'attack_on_greek_personnel': 'Attack on Greek personnel',
+}
+TURKEY_LINKED = {'cyprus_recognition_of_the_north', 'cyprus_varosha_move', 'cyprus_annexation_step',
+                 'naval_standoff', 'greece_turkey_confrontation_over_lebanon', 'greece_turkey_armed_incident'}
+
+
+def _severity_path(articles):
+    """The level the stories back above L2: two outlets at that level, this week's
+    news only. Returns a dict; 'level' is 0 when nothing qualifies."""
+    arts, _ = _ER.fresh(list(articles or []), 'Greece severity')
+    hits = []
+    for a in arts:
+        lv, kind, phrase = _severity_of(a)
+        if lv >= 3:
+            hits.append({'level': lv, 'kind': kind, 'phrase': phrase,
+                         'title': a.get('title', '')[:160], 'url': a.get('url', ''),
+                         'source': a.get('source', ''), 'published': a.get('published', ''),
+                         'outlet': _ER.outlet_of(a)})
+    level, kinds = 0, []
+    for lv in (4, 3):
+        outlets = {h['outlet'] for h in hits if h['level'] >= lv and h['outlet'] != 'unknown'}
+        if len(outlets) >= 2:
+            level = lv
+            break
+    held = max([h['level'] for h in hits] + [0]) if hits else 0
+    backing = [h for h in hits if h['level'] >= level] if level else []
+    kinds = sorted({h['kind'] for h in backing})
+    out = {
+        'level': level,
+        'kinds': kinds,
+        'labels': [SEVERITY_LABEL[k] for k in kinds],
+        'turkey_linked': bool(set(kinds) & TURKEY_LINKED),
+        'turkey_level': max([h['level'] for h in backing if h['kind'] in TURKEY_LINKED] + [0]) if level else 0,
+        'outlets': sorted({h['outlet'] for h in backing}),
+        'stories': (backing or hits)[:6],
+        'single_outlet_held': bool(hits) and not level,
+        'rule': 'L3: a Cyprus status-quo move or Athens-Ankara confrontation over Lebanon; '
+                'L4: an armed incident. Two outlets, this week only; one outlet holds at L2.',
+    }
+    if level:
+        out['evidence'] = 'corroborated'   # two outlets (read by level_gate)
+    if hits and not level:
+        out['note'] = 'One outlet only (%s): held at L2 until a second outlet carries it.' % (
+            ', '.join(sorted({h['outlet'] for h in hits})[:3]))
+    return out
+
+
+VERIFIER_NOTE = ('Greece taking part as a third-party verifier under the Lebanon-Israel framework '
+                 'is a diplomatic step toward de-escalation. It never raises a level.')
+
+
+def _detect_verifier_line(articles):
+    """The diplomatic verifier line: Greek verifiers or monitors for Lebanon.
+    Quiet (active False) until there is news. Never touches a level."""
+    stories, outlets, seen = [], set(), set()
+    for a in articles or []:
+        head, body = _texts(a)
+        if not head or _is_old(head) or not _verifier_story(head, body):
+            continue
+        if _severity_of(a)[0] >= 3:
+            continue   # a confrontation or an attack is not the diplomatic line
+
+        u = a.get('url') or a.get('title')
+        if u in seen:
+            continue
+        seen.add(u)
+        outlets.add(_ER.outlet_of(a))
+        stories.append({'title': a.get('title', '')[:160], 'url': a.get('url', ''),
+                        'source': a.get('source', ''), 'published': a.get('published', '')})
+    outlets.discard('unknown')
+    n = len(outlets)
+    return {
+        'active': bool(stories),
+        'scenario': ('Greek verifiers for Lebanon: reported by %d outlets' % n if n >= 2 else
+                     'Greek verifiers for Lebanon: one report' if stories else 'No news this week'),
+        'outlets': n,
+        'story_count': len(stories),
+        'top_signals': stories[:4],
+        'direction': 'de-escalation',
+        'level_effect': 'none',
+        'note': VERIFIER_NOTE if stories else '',
+    }
 
 
 # ============================================
@@ -968,6 +1295,53 @@ def _write_spoke_fingerprint(spoke_fingerprint):
         print(f"[Greece Rhetoric] spoke fingerprint write error: {str(e)[:80]}")
 
 
+def _relevel_actor(sc, level):
+    info = ESCALATION_LEVELS[level]
+    plat, basis = _to_platform_level(level)
+    sc.update({'level': level, 'level_native': level, 'label': info['label'],
+               'escalation_color': info['color'], 'description': info['description'],
+               'platform_level': plat, 'platform_basis': basis})
+
+
+def _apply_severity_to_turkey_axis(actor_scores, severity):
+    """Turkey is Greece's main counterpart line: a Turkey-linked move backed by two
+    outlets sets the Turkey axis, and its stories lead that vector's evidence."""
+    tk = actor_scores.get('turkey_axis')
+    lv = int(severity.get('turkey_level') or 0)
+    if not tk or lv <= tk.get('level', 0):
+        return
+    _relevel_actor(tk, lv)
+    tk['severity_level'] = lv
+    lead = [{'title': h['title'], 'url': h['url'], 'source': h['source'], 'published': h['published'],
+             'matched_keywords': [h['phrase']]} for h in severity['stories']
+            if h['kind'] in TURKEY_LINKED and h['level'] >= lv]
+    urls = {h['url'] for h in lead}
+    tk['top_articles'] = (lead + [a for a in tk.get('top_articles', []) if a.get('url') not in urls])[:5]
+
+
+def _apply_severity_to_theatre(composite, severity):
+    """Lift the theatre (and the peak) to what two outlets back. Never lowers it."""
+    lv = int(severity.get('level') or 0)
+    if lv < 3:
+        return
+    labels = '; '.join(severity.get('labels') or [])
+    composite['convergence_signal'] = '%s: reported by %d outlets this week (L%d).' % (
+        labels, len(severity.get('outlets') or []), lv)
+    if lv > composite['theatre_level']:
+        info = ESCALATION_LEVELS[lv]
+        plat, _ = _to_platform_level(lv)
+        composite.update({
+            'theatre_level': lv, 'theatre_escalation_level': lv,
+            'theatre_escalation_label': info['label'], 'theatre_label': info['label'],
+            'theatre_escalation_color': info['color'], 'theatre_color': info['color'],
+            'theatre_level_platform': plat, 'theatre_level_native': lv,
+        })
+    sf = composite.get('spoke_fingerprint') or {}
+    if severity.get('turkey_linked') and sf:
+        sf['top_signal'] = labels
+        sf['severity_kinds'] = severity.get('kinds')
+
+
 # ============================================
 # FULL SCAN
 # ============================================
@@ -991,11 +1365,22 @@ def run_greece_rhetoric_scan(days=5):
         except Exception as e:
             print(f'[Greece Rhetoric] Telegram error: {str(e)[:80]}')
 
+    # v1.4.0: the path above L2 (Cyprus / Lebanon / armed incident, two outlets)
+    # and the diplomatic verifier line. Verifier and peacekeeping stories leave
+    # the six vector counts: they are diplomacy and never raise a level.
+    severity = _severity_path(articles)
+    verifier = _detect_verifier_line(articles)
+    scoring_articles = [a for a in articles if not _is_peacekeeping(*_texts(a))]
+    if len(scoring_articles) != len(articles):
+        print(f'[Greece Rhetoric] {len(articles) - len(scoring_articles)} verifier/peacekeeping '
+              f'stories kept out of the vector counts (diplomatic line only)')
+
     actor_scores = {}
     for actor_id, actor_cfg in ACTORS.items():
-        actor_scores[actor_id] = _score_actor(actor_id, actor_cfg, articles, telegram_msgs)
+        actor_scores[actor_id] = _score_actor(actor_id, actor_cfg, scoring_articles, telegram_msgs)
         s = actor_scores[actor_id]
         print(f'[Greece Rhetoric] {actor_cfg["name"]}: L{s["level"]} ({s["raw_score"]}/100)')
+    _apply_severity_to_turkey_axis(actor_scores, severity)
 
     # Cross-tracker corroboration + diplomatic off-ramp
     military   = _read_military_corroboration()
@@ -1003,6 +1388,7 @@ def run_greece_rhetoric_scan(days=5):
     diplomatic = _detect_diplomatic_track(articles)
 
     composite = _compute_composite(actor_scores, military, migration, diplomatic)
+    _apply_severity_to_theatre(composite, severity)
 
     # Persist the spoke fingerprint for the (future) Turkey hub aggregator
     _write_spoke_fingerprint(composite['spoke_fingerprint'])
@@ -1022,7 +1408,7 @@ def run_greece_rhetoric_scan(days=5):
     result = {
         'success':               True,
         'theatre':               'Greece',
-        'version':               '1.3.1',   # Dec 24 2026 (1.3.1): no publisher names in the matched text | 1.3.0 Dec 24 2026: only this week's news; whole words; volume stops at L2 | 1.2.0 Dec 19 2026: Greek-language Google News per vector + GDELT Greek
+        'version':               '1.4.0',   # Dec 24 2026 (1.4.0): a path to L3 (Cyprus status quo, Athens-Ankara over Lebanon) and L4 (armed incident), two outlets; verifiers are diplomacy | Dec 24 2026 (1.3.1): no publisher names in the matched text | 1.3.0 Dec 24 2026: only this week's news; whole words; volume stops at L2 | 1.2.0 Dec 19 2026: Greek-language Google News per vector + GDELT Greek
         'timestamp':             now,
         'scanned_at':            now,
         'scan_duration_seconds': elapsed,
@@ -1034,7 +1420,14 @@ def run_greece_rhetoric_scan(days=5):
         'anchor_vectors':        ANCHOR_VECTORS,
         'top_articles':          all_top,
         'is_strike_actor':       False,
+        # v1.4.0
+        'severity_path':         severity,
+        'verifier_track':        verifier,
     }
+    if severity.get('level', 0) >= 3:
+        # The headline that sets the level, for the level explainer.
+        result['top_headlines'] = [{'title': h['title'], 'source': h['source'], 'url': h['url'],
+                                    'published': h['published']} for h in severity['stories'][:3]]
 
     # Signal interpretation -- So What, BLUF, diplomatic read (analyst layer)
     if INTERPRETER_AVAILABLE:
@@ -1176,6 +1569,11 @@ def register_greece_rhetoric_endpoints(app):
                 'diplomatic_scenario':       dip.get('scenario', 'No Active Track'),
                 'detente_active':            bool(dip.get('framework_active')),
                 'convergence_signal':        cached.get('convergence_signal', ''),
+                # v1.4.0: what lifted Greece above L2 (if anything), and the
+                # diplomatic verifier line (never a level)
+                'severity_level':            (cached.get('severity_path') or {}).get('level', 0),
+                'severity_labels':           (cached.get('severity_path') or {}).get('labels', []),
+                'verifier_line_active':      bool((cached.get('verifier_track') or {}).get('active')),
                 'scanned_at':                cached.get('scanned_at', ''),
                 'total_articles':            cached.get('total_articles', 0),
             })
