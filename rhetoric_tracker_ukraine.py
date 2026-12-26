@@ -75,6 +75,7 @@ import time
 import threading
 import requests
 import feedparser
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 from datetime import datetime, timezone
 from flask import jsonify, request
 
@@ -111,7 +112,7 @@ REDIS_KEY_LATEST     = 'rhetoric:ukraine:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:ukraine:history'
 REFRESH_INTERVAL_SEC = 6 * 3600
 
-TRACKER_VERSION = '1.2.0'
+TRACKER_VERSION = '1.3.0'   # Dec 24 2026: only this week's news; whole words without the publisher's name; volume alone never sets L5 | 1.2.0
 SPOKE_TTL = 30 * 3600
 
 # Honest identification. See v1.1.0 note 2 in the module docstring: the
@@ -596,7 +597,7 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20, topic_filter=False):
     """
     out = []
     try:
-        r = requests.get(url, headers={'User-Agent': TRACKER_USER_AGENT}, timeout=12)
+        r = requests.get(_ER.fresh_url(url), headers={'User-Agent': TRACKER_USER_AGENT}, timeout=12)
         if r.status_code != 200:
             print(f'[Ukraine RSS] {source_name}: HTTP {r.status_code} -- feed not read')
             return out
@@ -931,6 +932,8 @@ def _fetch_all_articles():
         if u and u not in seen:
             seen.add(u)
             unique.append(a)
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, sensing['recency'] = _ER.fresh(unique, 'Ukraine Rhetoric')
 
     sensing['any_sensed'] = bool(
         sensing['rss']['ok'] or sensing['gdelt']['sensed'] or sensing['gnews']['ok']
@@ -946,21 +949,16 @@ def _fetch_all_articles():
 # ============================================================
 
 def _score_article_for_actor(article, actor_def):
-    # v1.1 (Jun 2026): also scan content + URL slug. Slugs encode the full
-    # headline (hyphens -> spaces) -- critical for GDELT articles, which carry
-    # an empty description.
-    _url = (article.get('url') or article.get('link') or '').lower()
-    text = ' '.join([
-        (article.get('title') or '').lower(),
-        (article.get('description') or '').lower(),
-        (article.get('content') or '').lower(),
-        _url.replace('-', ' ').replace('_', ' ').replace('/', ' '),
-    ])
+    # Dec 24 2026 (shared evidence rule): the headline without the publisher's
+    # name plus the description and content, matched as whole words. The URL
+    # slug is no longer read: its host carried outlet names ("kyivindependent")
+    # and GDELT titles already hold the full headline.
+    text = _ER.match_text(article, fields=('description', 'content')).lower()
     if not text.strip():
         return 0
     matches = 0
     for kw in actor_def.get('keywords', []):
-        if kw.lower() in text:
+        if _ER.phrase_in(kw.lower(), text):
             matches += 1
     return matches
 
@@ -1538,6 +1536,16 @@ def run_ukraine_rhetoric_scan(force=False):
     if _strategic_breaches >= 1:
         print(f'[Ukraine Rhetoric] Strategic-strike BREACH floor applied: '
               f'{_strategic_breaches} breach(es) -> band {alert}, score {score}')
+    # Dec 24 2026, the shared evidence rule: theatre_score is article volume,
+    # and volume alone never sets a level above the war floor. 'critical'
+    # (L5) stands only when two strategic-strike red lines are BREACHED (each
+    # on 2+ outlets, this week); volume-only 'critical' reads 'high' (L4).
+    # The L5 path through russia_pressure (a strategic line BREACHED on 2+
+    # outlets) is unchanged. The war floor below is unchanged.
+    alert_volume = alert
+    if alert == 'critical' and _strategic_breaches < 2:
+        alert = 'high'
+        print('[Ukraine Rhetoric] volume read critical; held at high (no two-outlet strategic breach pair)')
 
     # -- Off-ramp fingerprint (Slice 4, Jun 18 2026) --
     # Translate the interpreter's gated diplomatic-track scenario into the Iran
@@ -1573,6 +1581,7 @@ def run_ukraine_rhetoric_scan(force=False):
         'display_name':      'Ukraine',
         'theatre_score':     score,
         'alert_level':       alert,
+        'alert_level_volume': alert_volume,   # Dec 24 2026: the unheld volume word, kept for the record
         'pressure_score':    score,
         'tracker_version':   TRACKER_VERSION,
         # Absence-honest sensing record. Read this before reading the score:

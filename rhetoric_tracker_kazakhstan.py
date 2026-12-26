@@ -92,6 +92,7 @@ from datetime import datetime, timezone
 
 import requests
 import feedparser
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 from flask import request, jsonify
 
 from kazakhstan_signal_interpreter import interpret_signals
@@ -129,7 +130,7 @@ SPOKE_KEY_CHINA     = 'spoke:china:kazakhstan'      # <-- first China-wheel spok
 SCAN_LOCK_KEY       = 'lock:rhetoric:kazakhstan:scan'
 REFRESH_INTERVAL_SEC = 6 * 3600
 
-TRACKER_VERSION = '1.3.0'
+TRACKER_VERSION = '1.4.0'   # Dec 24 2026: only this week's news; whole words without the publisher's name; volume alone stops at L2 | 1.3.0
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Kazakhstan/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -569,7 +570,7 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20):
     """
     out = []
     try:
-        r = requests.get(url, headers={'User-Agent': TRACKER_USER_AGENT}, timeout=12)
+        r = requests.get(_ER.fresh_url(url), headers={'User-Agent': TRACKER_USER_AGENT}, timeout=12)
         if r.status_code != 200:
             print(f'[Kazakhstan RSS] {source_name}: HTTP {r.status_code} -- feed not read')
             return out
@@ -810,6 +811,8 @@ def _fetch_all_articles():
         if u and u not in seen:
             seen.add(u)
             unique.append(a)
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, sensing['recency'] = _ER.fresh(unique, 'Kazakhstan Rhetoric')
 
     sensing['any_sensed'] = bool(
         sensing['rss']['ok'] or sensing['gdelt']['sensed']
@@ -858,16 +861,13 @@ def _read_commodity():
 # ============================================================
 
 def _score_article_for_actor(article, actor_def):
-    _url = (article.get('url') or article.get('link') or '').lower()
-    text = ' '.join([
-        (article.get('title') or '').lower(),
-        (article.get('description') or '').lower(),
-        (article.get('content') or '').lower(),
-        _url.replace('-', ' ').replace('_', ' ').replace('/', ' '),
-    ])
+    # Dec 24 2026 (shared evidence rule): the headline without the publisher's
+    # name plus the description and content, matched as whole words. The URL
+    # slug is no longer read (its host carried outlet names).
+    text = _ER.match_text(article, fields=('description', 'content')).lower()
     if not text.strip():
         return 0
-    return sum(1 for kw in actor_def.get('keywords', []) if kw.lower() in text)
+    return sum(1 for kw in actor_def.get('keywords', []) if _ER.phrase_in(kw.lower(), text))
 
 
 def _classify_articles(articles):
@@ -1091,6 +1091,13 @@ def run_kazakhstan_rhetoric_scan(force=False):
 
     score = _compute_theatre_score(by_actor, articles)
     alert = _alert_level_from_score(score)
+    # Dec 24 2026, the shared evidence rule: theatre_score is article volume,
+    # and volume alone stops at L2 ('elevated'). 'high' and 'critical' now come
+    # only from the structural-breach floor below (a red line BREACHED on 2+
+    # outlets this week) or the shared level gate. The volume word is kept.
+    alert_volume = alert
+    if alert in ('high', 'critical'):
+        alert = 'elevated'
 
     articles_en = [a for a in articles if a.get('language', 'eng') in ('eng', None)]
     articles_kk = [a for a in articles if a.get('language') == 'kaz']
@@ -1213,6 +1220,7 @@ def run_kazakhstan_rhetoric_scan(force=False):
         'disclaimer':          interpretation.get('disclaimer'),
     }
 
+    result['alert_level_volume'] = alert_volume   # Dec 24 2026: the uncapped volume word, for the record
     # Dec 23 2026: numeric platform level (L0-L6) and the shared level rule
     # (level_gate.py), before the cache and fingerprint writes. The word ->
     # number map is this tracker's own _SPOKE_LEVEL_BY_ALERT, so the number

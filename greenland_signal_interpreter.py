@@ -51,11 +51,24 @@ Key contextual factors baked in:
 Author: RCGG / Asifah Analytics
 """
 
+import re
 from datetime import datetime, timezone
 
 from europe_evidence import build_corpus, score_line, score_green, find, corpus_health
 
-INTERPRETER_VERSION = '1.1.0'
+# Dec 24 2026 (the shared evidence rule): a red line is read only from stories
+# whose HEADLINE names Greenland, Denmark or the Arctic. Several breach phrases name no
+# country ("expels russian diplomats", "talks collapsed", "invokes article 5"),
+# so a story about two other parties could breach a line here; now it cannot.
+_HEADLINE_RX = re.compile(r'greenland|greenlandic|nuuk|pituffik|thule|denmark|danish|copenhagen|frederiksen|giuk|gr\u00f8nland|kalaallit|arctic', re.I)
+
+
+def _named_in_headline(it):
+    import evidence_rules as _er
+    return bool(_HEADLINE_RX.search(_er.headline_of({'title': it.get('title') or ''})))
+
+
+INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: strict corpus (whole words, no publisher name); red lines read from headlines naming the country
 THIN_MIN_ARTICLES = 25
 
 # Evidence triggers per red line (breach, approach). BREACHED = a breach phrase
@@ -350,13 +363,14 @@ def _corpus(scan_data):
     if not arts:   # cached / test payloads: fall back to actors' top articles
         for a in (scan_data.get('actors') or {}).values():
             arts = arts + list(a.get('top_articles') or [])
-    return build_corpus({'articles_en': arts, 'telegram_messages': scan_data.get('rumint_telegram') or []})
+    return build_corpus({'articles_en': arts, 'telegram_messages': scan_data.get('rumint_telegram') or []}, strict=True)   # Dec 24 2026: whole words, no publisher name
 
 
 def _score_red_lines(scan_data, corpus=None):
     """v1.1.0: evidence-based (see module docstring). Returns only lines that
     are WATCHING or above, sorted by severity -- the page lists what is live."""
     corpus = corpus if corpus is not None else _corpus(scan_data)
+    corpus = [it for it in corpus if _named_in_headline(it)]   # Dec 24 2026, see _HEADLINE_RX
     triggered = []
     for rid in SCORED_RED_LINES:
         base = next(r for r in RED_LINES if r['id'] == rid)

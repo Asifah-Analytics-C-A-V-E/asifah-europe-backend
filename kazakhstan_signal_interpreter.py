@@ -70,11 +70,12 @@ Doctrine: convergence, not prediction. Estimative voice, precedent-anchored.
 The reader completes the inference. Absence stays honest.
 """
 
+import re
 from datetime import datetime, timezone
 
 from europe_evidence import build_corpus, corpus_health, find
 
-INTERPRETER_VERSION = '1.2.0'
+INTERPRETER_VERSION = '1.3.0'   # Dec 24 2026: strict corpus (whole words, no publisher name); unrest and border lines need a headline naming Kazakhstan
 
 CONVERGENCE_DISCLAIMER = (
     'This composite is a CONVERGENCE indicator, NOT a probability of action. '
@@ -104,7 +105,8 @@ _ARTICLE_KEYS = ('articles_en', 'articles_kk', 'articles_ru')
 def _corpus(scan_data):
     c = scan_data.get('_ev_corpus')
     if c is None:
-        c = build_corpus(scan_data, article_keys=_ARTICLE_KEYS)
+        c = build_corpus(scan_data, article_keys=_ARTICLE_KEYS,
+                         strict=True)   # Dec 24 2026: whole words, no publisher name
         scan_data['_ev_corpus'] = c
     return c
 
@@ -130,11 +132,26 @@ def _line_trigger(status, n, need):
     return ''
 
 
+# Dec 24 2026 (the shared evidence rule): these lines' phrases do not name a
+# country ("tighten border controls", "gas price protest", "martial law"), and
+# the regional feeds (bne IntelliNews, Eurasianet) carry the whole region. A
+# story counts for them only when its HEADLINE names Kazakhstan.
+_KZ_HEADLINE_LINES = {'fuel_price_unrest', 'border_health_closure', 'mass_unrest'}
+_KZ_HEADLINE_RX = re.compile(r'kazakh|astana|almaty|tokayev|zhanaozen|mangystau|aktau|atyrau|'
+                             r'\u043a\u0430\u0437\u0430\u0445|\u0430\u0441\u0442\u0430\u043d|\u0430\u043b\u043c\u0430\u0442|\u0442\u043e\u043a\u0430\u0435\u0432', re.I)
+
+
+def _kz_headline(it):
+    import evidence_rules as _er
+    return bool(_KZ_HEADLINE_RX.search(_er.headline_of({'title': it.get('title') or ''})))
+
+
 def _score_red_lines(scan_data):
     out = []
     corpus = _corpus(scan_data)
+    kz_corpus = [it for it in corpus if _kz_headline(it)]
     for line in RED_LINES:
-        f = find(corpus, line['keywords'])
+        f = find(kz_corpus if line['id'] in _KZ_HEADLINE_LINES else corpus, line['keywords'])
         n = len(f['outlets'])
         need = max(2, line.get('breach_threshold', 2))
         status = ('BREACHED' if n >= need else 'APPROACHING' if n >= 1

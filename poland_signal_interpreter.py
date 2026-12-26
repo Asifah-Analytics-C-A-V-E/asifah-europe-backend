@@ -86,7 +86,7 @@ Doctrine: convergence, not prediction. Sensors below, analyst above.
 
 from datetime import datetime, timezone
 
-INTERPRETER_VERSION = '1.1.0'
+INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: keyword counts read whole words without the publisher's name; one outlet counts at most 2
 
 try:
     from europe_signal_matcher import (count_cooccurrence as _cooc_count,
@@ -119,24 +119,30 @@ CONVERGENCE_DISCLAIMER = (
 # ============================================================
 
 def _check_keywords(scan_data, keywords):
+    """Distinct keywords present this scan. Dec 24 2026 (the shared evidence
+    rule): read per story, from the headline without the publisher's name plus
+    the description, as whole words (never the link); and, like the
+    co-occurrence count, one outlet counts at most 2, so a band can reach
+    'elevated' or 'high' (L3 on the regional page) only when two or more
+    outlets carry the keywords. Social posts never count as an outlet."""
     if not keywords:
         return 0
-    parts = []
+    import evidence_rules as _er
+    kws = [kw.lower() for kw in keywords]
+    found, outlets = set(), set()
     for key in ('articles_en', 'articles_pl', 'articles_ru'):
         for art in (scan_data.get(key) or []):
-            parts.append((art.get('title') or '').lower())
-            parts.append((art.get('description') or '').lower())
-            parts.append((art.get('summary') or '').lower())
-            _url = (art.get('url') or art.get('link') or '').lower()
-            if _url:
-                parts.append(_url.replace('-', ' ').replace('_', ' ').replace('/', ' '))
+            text = _er.match_text(art, fields=('description', 'summary')).lower()
+            hit = [kw for kw in kws if _er.phrase_in(kw, text)]
+            if hit:
+                found.update(hit)
+                outlets.add(_er.outlet_of(art))
     for key in ('reddit_signals', 'telegram_messages', 'bluesky_signals'):
         for sig in (scan_data.get(key) or []):
-            parts.append((sig.get('text') or sig.get('title') or '').lower())
-    corpus = ' | '.join(parts)
-    if not corpus:
-        return 0
-    return sum(1 for kw in keywords if kw.lower() in corpus)
+            text = (sig.get('text') or sig.get('title') or '').lower()
+            found.update(kw for kw in kws if _er.phrase_in(kw, text))
+    outlets.discard('unknown')
+    return len(found) if len(outlets) >= 2 else min(len(found), 2)
 
 
 # ============================================================

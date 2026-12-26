@@ -41,11 +41,24 @@ The four wheels (Baku as active balancer / agent):
 COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 """
 
+import re
 from datetime import datetime, timezone
 
 from europe_evidence import build_corpus, score_line, score_green, corpus_health
 
-INTERPRETER_VERSION = '1.1.0'
+# Dec 24 2026 (the shared evidence rule): a red line is read only from stories
+# whose HEADLINE names Azerbaijan or a place on its line. Several breach phrases name no
+# country ("expels russian diplomats", "talks collapsed", "invokes article 5"),
+# so a story about two other parties could breach a line here; now it cannot.
+_HEADLINE_RX = re.compile(r'azerbaijan|baku|aliyev|nakhchivan|zangezur|syunik|karabakh|azal|\u0430\u0437\u0435\u0440\u0431\u0430\u0439\u0434\u0436\u0430\u043d|\u0431\u0430\u043a\u0443|az\u0259rbaycan', re.I)
+
+
+def _named_in_headline(it):
+    import evidence_rules as _er
+    return bool(_HEADLINE_RX.search(_er.headline_of({'title': it.get('title') or ''})))
+
+
+INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: strict corpus (whole words, no publisher name); red lines read from headlines naming the country
 THIN_MIN_ARTICLES = 30
 
 # Evidence triggers per red line: (breach phrases, approach phrases).
@@ -330,12 +343,13 @@ def _corpus(scan_data):
     if not arts:
         for a in (scan_data.get('actors') or {}).values():
             arts = arts + list(a.get('top_articles') or [])
-    return build_corpus({'articles_en': arts, 'telegram_messages': scan_data.get('rumint_telegram') or []})
+    return build_corpus({'articles_en': arts, 'telegram_messages': scan_data.get('rumint_telegram') or []}, strict=True)   # Dec 24 2026: whole words, no publisher name
 
 
 def _check_red_lines(scan_data, corpus=None):
     """v1.1.0: evidence decides BREACHED; wheel volume can only lift to APPROACHING."""
     corpus = corpus if corpus is not None else _corpus(scan_data)
+    corpus = [it for it in corpus if _named_in_headline(it)]   # Dec 24 2026, see _HEADLINE_RX
     v = _wheel_levels(scan_data)
     triggered = []
     for rl in RED_LINES:

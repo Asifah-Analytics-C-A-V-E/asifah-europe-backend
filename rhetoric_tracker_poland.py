@@ -88,10 +88,11 @@ import time
 import threading
 import requests
 import feedparser
+import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-TRACKER_VERSION = '1.3.0'   # Dec 23 2026: joins the Russia wheel (spoke:russia:poland, gated level) + drones/missiles actor | 1.2.0 Nov 3 2026: co-occurrence matcher + thin-read honesty
+TRACKER_VERSION = '1.4.0'   # Dec 24 2026: only this week's news; whole words without the publisher's name; actor volume stops at L2 | 1.3.0 Dec 23 2026: joins the Russia wheel (spoke:russia:poland, gated level) + drones/missiles actor | 1.2.0 Nov 3 2026: co-occurrence matcher + thin-read honesty
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Poland/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -409,6 +410,65 @@ _POLAND_SPOKE_RX = re.compile(
     r'\b(poland|polish|warsaw|warszaw\w*|polsk\w*|polsc\w*|rzesz[o\u00f3]w\w*|nawrocki|tusk|'
     r'\u043f\u043e\u043b\u044c\u0448\w*)', re.I)
 
+# Dec 24 2026 (the shared evidence rule, the act path): ONE concrete event this
+# week, carried by two different news outlets, earns Poland L3 by itself:
+#   * sabotage stopped or answered by the state -- an arrest, a detention, a
+#     charge, a foiled plot ("Poland says it foiled planned Russian arson
+#     attack", "Polish authorities arrest four for alleged sabotage"); or
+#   * a drone, missile or other object breaching Polish airspace.
+# Read from the HEADLINE without the publisher's name (it must name Poland),
+# with the description for the arrest or breach words. Talk ("warns of
+# sabotage", "will expand drone detection") never counts. Counts of stories
+# still stop at L2; this is the event path. Social posts are not outlets.
+_POLAND_HEAD_RX = re.compile(r'\b(poland|polish|poles|warsaw|gdansk|gda\u0144sk|rzeszow|rzesz\u00f3w|polska|polsk\w*)\b', re.I)
+_SABOTAGE_RX = re.compile(r'\b(sabotage\w*|saboteurs?|arson\w*|sabota\w*|dywersj\w*|podpal\w*|'
+                          r'diversion(?:ary)? act\w*)\b', re.I)
+_STATE_ACTION_RX = re.compile(r'\b(arrest\w*|detain\w*|detention|charg(?:e|es|ed|ing)|indict\w*|foil\w*|'
+                              r'thwart\w*|zatrzym\w*|areszt\w*|zarzut\w*|udaremni\w*)\b', re.I)
+_AIR_OBJECT_RX = re.compile(r'\b(drones?|missiles?|rockets?|balloons?|aircraft|object|dron\w*|rakiet\w*)\b', re.I)
+_AIR_BREACH_RX = re.compile(r'\b(violat\w* (?:polish )?airspace|airspace violation\w*|entered (?:polish )?airspace|'
+                            r'into (?:polish )?airspace|incursion\w*|crossed into poland|shot down over poland|'
+                            r'crashed in poland|fell (?:in|on) poland|landed in poland|naruszeni\w* przestrzeni|'
+                            r'wlecia\w*)\b', re.I)
+_WORDS_ONLY_RX = re.compile(r'\b(warns?|warning|threat\w*|could|would|may|might|plans? to|will|expand\w*|'
+                            r'exercise\w*|drills?)\b', re.I)
+
+
+def _poland_event(articles):
+    """{'kind', 'outlets', 'evidence', 'reason'} for the strongest concrete event
+    carried by two or more news outlets this week, or None."""
+    found = {'sabotage': {}, 'airspace': {}}
+    for a in articles or []:
+        try:
+            head = _ER.headline_of(a)
+            text = _ER.match_text(a, fields=('description', 'summary'))
+        except Exception:
+            continue
+        if not head or not _POLAND_HEAD_RX.search(head) or _WORDS_ONLY_RX.search(head):
+            continue
+        kind = None
+        if _SABOTAGE_RX.search(head) and _STATE_ACTION_RX.search(text):
+            kind = 'sabotage'
+        elif _AIR_OBJECT_RX.search(head) and _AIR_BREACH_RX.search(text):
+            kind = 'airspace'
+        if not kind:
+            continue
+        outlet = _ER.outlet_of(a)
+        if outlet == 'unknown' or outlet in found[kind]:
+            continue
+        found[kind][outlet] = {'title': head[:180], 'outlet': outlet,
+                               'url': a.get('url') or a.get('link') or ''}
+    for kind in ('airspace', 'sabotage'):
+        if len(found[kind]) >= 2:
+            ev = list(found[kind].values())[:4]
+            reason = ('Poland is at L3, a confrontation posture. ' +
+                      ('A drone or other object entered Polish airspace this week.' if kind == 'airspace' else
+                       'Poland stopped a Russian sabotage plot this week and arrested or charged suspects.') +
+                      ' Two or more news outlets report it.')
+            return {'kind': kind, 'outlets': len(found[kind]), 'evidence': ev, 'reason': reason}
+    return None
+
+
 try:
     from russia_front_spokes import build_spoke as _build_front_spoke, write_spoke as _write_front_spoke
     FRONT_SPOKES = True
@@ -433,7 +493,11 @@ def _write_russia_spoke(result, articles, telegram, bluesky):
             _POLAND_SPOKE_RX, 'inbound_target', _POLAND_RELATIONSHIP, _POLAND_WHY,
             black_swan=bool(casualty.get('black_swan')),
             thin_read=not result.get('any_source_sensed', True),
-            source='rhetoric_tracker_poland', version=TRACKER_VERSION)
+            source='rhetoric_tracker_poland', version=TRACKER_VERSION,
+            # Dec 24 2026: only a story whose HEADLINE names Poland lights a
+            # thread (the L3+ path), read without the publisher's name
+            # (russia_front_spokes opt-in, as for Belarus).
+            headline_rule=True)
         _write_front_spoke(spoke)
         return spoke
     except Exception as e:
@@ -444,7 +508,7 @@ def _write_russia_spoke(result, articles, telegram, bluesky):
 def _fetch_rss(url, source, weight=0.85, max_items=20):
     out = []
     try:
-        r = requests.get(url, timeout=12, headers=_UA)
+        r = requests.get(_ER.fresh_url(url), timeout=12, headers=_UA)
         if r.status_code != 200:
             return out
         feed = feedparser.parse(r.content)
@@ -663,17 +727,19 @@ def _classify(articles, telegram, bluesky, reddit):
             'statement_count': 0, 'level': 0, 'articles': [],
         }
 
+    # Dec 24 2026 (shared evidence rule): headline without the publisher's
+    # name plus the description, whole words.
     pool = []
     for a in articles:
-        pool.append((a, (a.get('title', '') + ' ' + a.get('description', '')).lower()))
+        pool.append((a, _ER.match_text(a).lower()))
     for s in (telegram or []) + (bluesky or []) + (reddit or []):
         pool.append((s, (s.get('text') or s.get('title') or '').lower()))
 
     for item, text in pool:
-        if not text:
+        if not text.strip():
             continue
         for aid, cfg in ACTORS.items():
-            if any(kw in text for kw in cfg['keywords']):
+            if any(_ER.phrase_in(kw.lower(), text) for kw in cfg['keywords']):
                 summaries[aid]['statement_count'] += 1
                 if len(summaries[aid]['articles']) < 8:
                     summaries[aid]['articles'].append({
@@ -683,10 +749,13 @@ def _classify(articles, telegram, bluesky, reddit):
                     })
 
     # Actor level from statement volume — a SENSOR reading, not a judgment.
+    # Dec 24 2026, the shared evidence rule: volume alone stops at L2. The
+    # uncapped count reading is kept as volume_level.
     for aid, s in summaries.items():
         n = s['statement_count']
-        s['level'] = (5 if n >= 25 else 4 if n >= 15 else 3 if n >= 8
-                      else 2 if n >= 4 else 1 if n >= 1 else 0)
+        s['volume_level'] = (5 if n >= 25 else 4 if n >= 15 else 3 if n >= 8
+                             else 2 if n >= 4 else 1 if n >= 1 else 0)
+        s['level'] = min(2, s['volume_level'])
     return summaries
 
 
@@ -811,6 +880,9 @@ def run_poland_rhetoric_scan(force=False):
             seen.add(u)
         deduped.append(a)
     articles = deduped
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with
+    # Africa and Asia). The RSS date check above already did this for RSS.
+    articles, sensing['recency'] = _ER.fresh(articles, 'Poland Rhetoric')
     # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
     try:
         import us_spoke_countries
@@ -961,6 +1033,41 @@ def run_poland_rhetoric_scan(force=False):
         'disclaimer': ('This composite is a CONVERGENCE indicator, NOT a probability of '
                        'action.'),
     }
+
+    # Dec 24 2026, the shared evidence rule. Poland has no shared level gate;
+    # the Europe BLUF reads each vector's band word as a level ('high',
+    # 'fracturing' = L3), and those bands are counts of stories -- volume. Each
+    # count vector now carries an explicit 'level' (which the BLUF reads first)
+    # held at L2; the band word stays for the page, the uncapped reading is
+    # kept as level_volume. The event paths are unchanged: a casualty-rung
+    # kinetic event on two outlets (hybrid tempo L3), the black swan
+    # (alert 'critical'), and the gated Russia spoke.
+    _BAND_LV = {'quiet': 0, 'holding': 0, 'simmering': 2, 'elevated': 2, 'contested': 2, 'strained': 2,
+                'high': 3, 'active': 3, 'fracturing': 3, 'eroding': 3}
+    for _vk in ('hybrid_tempo', 'ukraine_wedge', 'instrumentalized_migration', 'cohabitation',
+                'defence_attrition', 'consensus_integrity'):
+        _v = result.get(_vk)
+        if not isinstance(_v, dict) or isinstance(_v.get('level'), int):
+            continue
+        _raw = _BAND_LV.get(str(_v.get('band') or _v.get('state') or '').lower(), 0)
+        _cap = 2
+        if _vk == 'hybrid_tempo' and int(((_v.get('domains') or {}).get('kinetic') or {}).get('rung') or 0) >= 3:
+            _cap = 3     # casualty rung: needs two outlets in the interpreter
+        _v['level_volume'] = _raw
+        _v['level'] = min(_raw, _cap)
+        # Dec 24 2026, the act path: one concrete event on two news outlets this
+        # week (sabotage with an arrest, charge or foiled plot; an airspace
+        # breach) earns L3 by itself, whatever the story count says.
+        if _vk == 'hybrid_tempo':
+            try:
+                _event = _poland_event(articles)
+            except Exception as _ev_err:
+                _event = None
+                print(f"[Poland Rhetoric] event check skipped: {str(_ev_err)[:80]}")
+            if _event:
+                _v['level'] = max(_v['level'], 3)
+                _v['event'] = _event
+                result['level_reason'] = _event['reason']
 
     # v1.3.0: Russia-wheel spoke first, so the payload and fingerprint carry it
     result['russia_spoke'] = _write_russia_spoke(result, articles, telegram, bluesky)
