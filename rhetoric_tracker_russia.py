@@ -2926,7 +2926,7 @@ def run_russia_rhetoric_scan(force=False):
         try:
             import level_gate
             _borrowed = {k: result.pop(k) for k in list(result) if k.startswith('hungary_')}
-            result = level_gate.apply(result, 'russia', ladder=ESCALATION_LEVELS)
+            result = level_gate.apply(result, 'russia', ladder=ESCALATION_LEVELS, articles=articles)
             result.update(_borrowed)
             _theatre_level = result.get('theatre_level', _theatre_level)
         except Exception as _lg_err:

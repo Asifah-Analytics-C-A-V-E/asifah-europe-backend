@@ -1652,7 +1652,7 @@ def run_ukraine_rhetoric_scan(force=False):
         result['war_floor'] = _floor_info
         result = level_gate.apply(
             result, 'ukraine', ladder=_platform,
-            floor=_floor, floor_reason=_floor_reason)
+            floor=_floor, floor_reason=_floor_reason, articles=articles)
         # level_gate 1.1.0 records a floor-held L5->L4 in level_gate.level but
         # leaves theatre_level at 5; take the gate's decided level.
         if isinstance((result.get('level_gate') or {}).get('level'), int):

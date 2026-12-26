@@ -778,7 +778,7 @@ class CountryRhetoricTracker:
             import level_gate
             result = level_gate.apply(result, self.slug,
                                       ladder={k: {'label': v} for k, v in WHA_LABEL.items()},
-                                      level_keys=('theatre_level',))
+                                      level_keys=('theatre_level',), articles=kept)
             if (result.get('level_gate') or {}).get('held'):
                 theatre_level = result['theatre_level']
                 theatre_sig.update({'priority': PRIORITY_BY_LEVEL.get(theatre_level, 2),
