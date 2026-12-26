@@ -37,8 +37,8 @@ def _between_the_two(name, unit, hub_rx, here, ukraine):
 if not getattr(hub_spokes, '_ukraine_apart', False):
     _shared_threads_in = hub_spokes._threads_in
 
-    def _threads_in(unit, hub_rx, here, others, hostile):
-        found = _shared_threads_in(unit, hub_rx, here, others, hostile)
+    def _threads_in(unit, hub_rx, here, others, hostile, *more):
+        found = _shared_threads_in(unit, hub_rx, here, others, hostile, *more)
         ukraine = hub_spokes._COUNTRY.get('ukraine')
         if ukraine is None or here is not hub_spokes._COUNTRY.get('russia') or hub_rx is not hub_spokes.HUBS.get('china'):
             return found
