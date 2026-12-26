@@ -786,6 +786,37 @@ def get_theatre_level(theatre):
         return 0, 'unread'
 
 
+def page_level(theatre, raw):
+    """The level this page and the GPI use, for one tracker answer. None when unknown.
+
+    Dec 26 2026: six country pages worked out a level of their own from the alert word,
+    so Poland's page read L0 while this page read L3. The country page now reads this."""
+    if theatre not in TRACKER_KEYS or not isinstance(raw, dict) or raw.get('success') is False or raw.get('awaiting_scan'):
+        return None
+    try:
+        norm = _normalize_tracker_data(theatre, dict(raw)) or {}
+        return max(0, min(6, _safe_int(_safe_dict(norm.get('levels')).get('threat'))))
+    except Exception as e:
+        print(f'[Europe BLUF] page_level({theatre}) error: {str(e)[:100]}')
+        return None
+
+
+def _add_page_level(response, path):
+    """Put page_level on the answer of /api/rhetoric/<tracker>. Every other answer passes unchanged."""
+    slug = path[len('/api/rhetoric/'):] if path.startswith('/api/rhetoric/') else ''
+    if slug not in TRACKER_KEYS or response.status_code != 200 or not response.is_json:
+        return response
+    try:
+        body = response.get_json(silent=True)
+        level = page_level(slug, body)
+        if level is not None:
+            body['page_level'] = level
+            response.set_data(json.dumps(body))
+    except Exception as e:
+        print(f'[Europe BLUF] page_level on {slug} skipped: {str(e)[:100]}')
+    return response
+
+
 def _extract_diplomatic_signals(theatre, raw_data, threat_int):
     """
     BLUF-level diplomatic signal extractor (v3.2.0 — mirrors ME pattern).
@@ -2043,6 +2074,10 @@ def register_europe_bluf_routes(app):
     """Register Europe BLUF endpoints on the given Flask app."""
     from flask import jsonify, request as flask_request
     _start_timer()
+
+    @app.after_request
+    def _page_level(response):
+        return _add_page_level(response, flask_request.path)
 
     @app.route('/api/rhetoric/europe/bluf', methods=['GET'])
     def get_europe_bluf():
