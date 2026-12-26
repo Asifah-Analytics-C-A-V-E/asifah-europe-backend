@@ -388,6 +388,13 @@ GNEWS_QUERIES = [
     ('moldova', 'en'), ('transnistria', 'en'), ('moldova russia', 'en'),
     ('moldova drone', 'en'), ('gagauzia', 'en'), ('moldova EU accession', 'en'),
     ('Moldova Transnistria', 'ro'), ('Молдова Приднестровье', 'ru'),
+    # Dec 26 2026: the Russian drone that came down at Soroca (Dec 23) with a
+    # 90 kg thermobaric warhead was reported by Liga.net, European Pravda
+    # (Eurointegration) and informat.ro, none of which our feeds read, so the
+    # tracker saw one outlet and the drone line read L2. These three queries
+    # add those outlets, and drone news in Romanian and Russian.
+    ('moldova (site:news.liga.net OR site:eurointegration.com.ua OR site:informat.ro)', 'en'),
+    ('Moldova dronă', 'ro'), ('Молдова беспилотник', 'ru'),
 ]
 GNEWS_MAX_ITEMS = 20
 
