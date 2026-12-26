@@ -83,10 +83,17 @@ RED_LINES = [
             'violated moldovan airspace', 'violated moldova airspace', 'drones over moldova', 'drone over moldova',
             'moldovan airspace violated', 'drone entered moldovan airspace', 'drone found in moldova',
             'dronă căzută', 'spațiul aerian al republicii moldova',
+            # Dec 26 2026: how Liga.net, European Pravda and informat.ro wrote the
+            # Soroca drone (Dec 23-24); each names Moldova in the phrase.
+            'drone wreckage in moldova', 'drone wreckage found in moldova', 'drone debris in moldova',
+            'drone debris found in moldova', 'warhead found in moldova',
+            'в молдове нашли обломки', 'в молдове рядом с обломками дрона', 'у молдові знайшли уламки',
+            'resturi de dronă în republica moldova',
         ],
         'triggers_approaching': [
             'moldovan airspace', 'moldova airspace', 'drone moldova', 'drones moldova', 'airspace alert moldova',
             'moldova drone debris', 'дрон молдова', 'беспилотник молдова', 'dronă',
+            'resembling a drone', 'obiect asemănător unei drone', 'resturi de dronă',
         ],
     },
     {
