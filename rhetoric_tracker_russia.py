@@ -2783,6 +2783,12 @@ def run_russia_rhetoric_scan(force=False):
             hub_spoke_countries.run('china', 'russia', articles)
         except Exception as _hub_err:
             print(f"[Hub spokes] russia skipped: {str(_hub_err)[:80]}")
+        # Leader voices (Dec 27 2026): what Putin said this week, from the articles above.
+        try:
+            import leader_voices
+            leader_voices.run('russia', articles)
+        except Exception as _lv_err:
+            print(f"[Leader voices] russia skipped: {str(_lv_err)[:80]}")
         actor_results, vectors = _classify_articles(articles)
 
         # ── Regime Signals (May 7 2026) ──
