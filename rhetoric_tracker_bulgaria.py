@@ -439,7 +439,8 @@ CONFIG = {
     'own_tld': '.bg/',
     'foreign_markers': ('hagia sofia',),
     'exclusions': {
-        'government_falls': ('survives', 'survived', 'fails', 'failed', 'rejected'),
+        'government_falls': ('survives', 'survived', 'fails', 'failed', 'rejected',
+                             'falls short', 'falls behind', 'falls foul', 'falls silent', 'falls flat', 'falls back', 'falls in line', 'falls out with', 'falls victim', 'falls further'),
         'sabotage_carried_out_bg': ('documentary', 'anniversary', 'trial of', 'years ago'),
         'port_struck_bg': ('exercise', 'drill', 'simulation'),
         'drone_on_bg_soil': ('exercise', 'drill', 'training'),
