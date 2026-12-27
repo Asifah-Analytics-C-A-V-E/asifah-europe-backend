@@ -118,7 +118,8 @@ ACTORS = {
                      'finnish parliament', 'tasavallan presidentti', 'paaministeri orpo', 'hallitus'],
         'requires_any': _FI_CONTEXT,
         'tripwires': [
-            ('government_falls_fi', 3, ['finnish government collapses', 'orpo government resigns', 'hallitus kaatui']),
+            # Dec 27 2026, the ripple sets the level (leader_exit.py).
+            ('government_falls_fi', 2, ['finnish government collapses', 'orpo government resigns', 'hallitus kaatui']),
             ('russian_diplomats_expelled_fi', 2, ['finland expels russian diplomats', 'russian diplomat expelled from finland',
                                                   'persona non grata']),
             ('ambassador_summoned_fi', 1, ['summons russian ambassador', 'russian ambassador summoned',

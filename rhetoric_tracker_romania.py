@@ -80,7 +80,8 @@ ACTORS = {
                      'consiliul suprem de aparare', 'romanian foreign ministry', 'mae', 'ministry of national defence',
                      'mapn', 'romanian parliament', 'motion of censure', 'motiune de cenzura'],
         'tripwires': [
-            ('censure_passed', 3, ['motion of censure passed', 'government falls', 'government dismissed',
+            # Dec 27 2026, the ripple sets the level (leader_exit.py).
+            ('censure_passed', 2, ['motion of censure passed', 'government falls', 'government dismissed',
                                    'motiunea de cenzura a trecut', 'guvernul a cazut']),
             ('csat_emergency', 2, ['csat emergency meeting', 'emergency csat', 'sedinta de urgenta a csat',
                                    'supreme defence council convened']),

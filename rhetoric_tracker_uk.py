@@ -65,9 +65,10 @@ ACTORS = {
                      'budget', 'autumn budget', 'spending review', 'fiscal rules', 'gilts', 'gilt yields',
                      'bank of england', 'obr', 'office for budget responsibility', 'miliband', 'whitehall'],
         'tripwires': [
-            ('cabinet_resignation', 3, ['cabinet minister resigns', 'resigns from the cabinet', 'quits the cabinet',
+            # Dec 27 2026, the ripple sets the level (leader_exit.py).
+            ('cabinet_resignation', 1, ['cabinet minister resigns', 'resigns from the cabinet', 'quits the cabinet',
                                         'cabinet resignation', 'chancellor resigns', 'foreign secretary resigns']),
-            ('leadership_challenge', 3, ['leadership challenge', 'no confidence in burnham', 'move against burnham',
+            ('leadership_challenge', 2, ['leadership challenge', 'no confidence in burnham', 'move against burnham',
                                          'labour leadership contest', 'confidence vote']),
             ('gilt_selloff', 3, ['gilt sell-off', 'gilt selloff', 'gilt rout', 'gilts tumble', 'gilt market turmoil',
                                  'gilt yields soar', 'gilt yields surge', 'emergency bond buying',
@@ -136,8 +137,11 @@ ACTORS = {
                      'michelle o\'neill', 'belfast', 'border poll', 'united ireland', 'unionist', 'loyalist',
                      'dissident republican', 'new ira', 'psni'],
         'tripwires': [
-            ('stormont_collapse', 3, ['stormont collapses', 'collapse of stormont', 'power-sharing collapses',
-                                      'walks out of stormont', 'first minister resigns']),
+            # Dec 27 2026, the ripple sets the level (leader_exit.py).
+            # L3 needs Dublin drawn in as well.
+            ('stormont_collapse', 2, ['stormont collapses', 'collapse of stormont', 'power-sharing collapses',
+                                      'walks out of stormont']),
+            ('first_minister_resigns', 1, ['first minister resigns']),
             ('border_poll_call', 3, ['secretary of state calls a border poll', 'border poll called',
                                      'border poll announced']),
             ('paramilitary_attack', 3, ['new ira attack', 'dissident republican bomb', 'police officer shot in',
@@ -425,6 +429,7 @@ TRIPWIRE_PLAIN = {
     'senedd_crisis': ('a crisis in the Welsh Government', 'governance'),
     'cardiff_london_clash': ('a legal clash between Cardiff and Westminster', 'governance'),
     'stormont_collapse': ('the collapse of power-sharing at Stormont', 'governance'),
+    'first_minister_resigns': ('a first minister resigning', 'governance'),
     'border_poll_call': ('a border poll being called', 'governance'),
     'paramilitary_attack': ('a paramilitary attack in Northern Ireland', 'kinetic'),
     'south_atlantic_incident': ('a military incident in the South Atlantic', 'kinetic'),
@@ -459,7 +464,7 @@ TRIPWIRE_MEANING = {
     'emergency_budget': 'government', 'violent_disorder': 'opposition', 'mass_protest': 'opposition',
     'defection': 'opposition', 'by_election_upset': 'opposition', 'section_30_request': 'union',
     'referendum_bill': 'union', 'indy_court_case': 'union', 'welsh_indy_move': 'union', 'senedd_crisis': 'union',
-    'cardiff_london_clash': 'union', 'stormont_collapse': 'union', 'border_poll_call': 'union',
+    'cardiff_london_clash': 'union', 'stormont_collapse': 'union', 'first_minister_resigns': 'union', 'border_poll_call': 'union',
     'paramilitary_attack': 'union', 'south_atlantic_incident': 'overseas', 'argentine_measure': 'overseas',
     'us_falklands_shift': 'overseas', 'gibraltar_row': 'overseas', 'chagos_ratified': 'overseas',
     'us_blocks_chagos': 'overseas', 'diego_garcia_access': 'overseas', 'akrotiri_struck': 'akrotiri',

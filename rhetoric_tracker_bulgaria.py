@@ -97,7 +97,8 @@ ACTORS = {
                      'народното събрание', 'вот на недоверие', 'йотова'],
         'requires_any': _BG_CONTEXT,
         'tripwires': [
-            ('government_falls', 3, ['no-confidence motion passed', 'government falls', 'government resigns',
+            # Dec 27 2026, the ripple sets the level (leader_exit.py).
+            ('government_falls', 2, ['no-confidence motion passed', 'government falls', 'government resigns',
                                      'government resigned', 'радев подаде оставка', 'правителството подаде оставка']),
             ('snap_election_called', 2, ['snap election called', 'early elections called', 'early parliamentary elections',
                                          'предсрочни избори']),

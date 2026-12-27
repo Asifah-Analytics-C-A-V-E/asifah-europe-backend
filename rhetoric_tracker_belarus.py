@@ -1191,6 +1191,23 @@ def run_belarus_rhetoric_scan(force=False):
         result['alert_cap_note'] = ('Volume alone read CRITICAL; held at HIGH because no '
                                     'two-outlet Russia-Belarus thread is at L4.')
 
+    # Dec 27 2026: a leader's exit that two outlets report sets the level (leader_exit.py).
+    # This tracker has only an alert word, so the exit also writes theatre_level, the number
+    # that the Europe page and the country page read (word: high = L2, critical = L4).
+    try:
+        import leader_exit
+        exit_ = leader_exit.check('belarus', articles, redis_get=_redis_get,
+                                  redis_set=lambda key, value, ttl=None: _redis_set(key, value))
+        if exit_:
+            result['leader_exit'] = exit_
+            now_ = {'elevated': 1, 'high': 2, 'surge': 3, 'critical': 4}.get(alert, 0)
+            if exit_['level'] > now_:
+                result['theatre_level'] = exit_['level']
+                result['alert_level'] = alert = 'critical' if exit_['level'] >= 4 else 'high'
+                result['alert_cap_note'] = exit_['say'] + ' ' + exit_['why']
+    except Exception as e:
+        print(f'[Belarus Rhetoric] leader check skipped: {str(e)[:80]}')
+
     # Dec 24 2026: a failed scan keeps the last good level (scan_health.py).
     try:
         import scan_health
