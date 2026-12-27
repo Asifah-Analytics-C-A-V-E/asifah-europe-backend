@@ -1858,6 +1858,7 @@ def _build_convergence_panel():
 
 BLUF_KEEP_TTL = 48 * 3600          # v3.9.0: how long Redis KEEPS the last BLUF
 BLUF_TIMER_SEC = 2 * 3600          # v3.9.0: background rebuild cadence
+AFTER_RESTART_SEC = 25 * 60       # Europe's last scan ends about 23 minutes after a restart
 _rebuild_lock = threading.Lock()
 _timer_started = {'v': False}
 
@@ -1880,10 +1881,14 @@ def _start_timer():
         return
     _timer_started['v'] = True
     def loop():
+        # Dec 27 2026: the first summary after a restart reads scans that are not in yet. It
+        # is built again once the last tracker has scanned, not two hours later.
+        first = True
         time.sleep(90)              # let the trackers' first scans land
         while True:
             _rebuild_in_background()
-            time.sleep(BLUF_TIMER_SEC)
+            time.sleep(AFTER_RESTART_SEC if first else BLUF_TIMER_SEC)
+            first = False
     threading.Thread(target=loop, daemon=True).start()
     print('[Europe BLUF] background rebuild every %dh' % (BLUF_TIMER_SEC // 3600))
 
