@@ -59,6 +59,10 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import quote_plus
 
 import requests
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 
 __version__ = '1.1.1-eu'   # Dec 24 2026: red-line and cooperation labels keep their capitals | Dec 23 2026: spokes carry a sourced headline when one names both sides; optional spoke_builder hook | 1.0.0-eu Nov 4 2026 night
 
@@ -589,8 +593,11 @@ class CountryRhetoricTracker:
         social = self.fetch_social(days)
         counts = {'rss': len(rss), 'google_news': len(goog), 'gdelt': len(gdelt),
                   'newsapi': len(napi), 'brave': len(brave), 'bluesky': len(social)}
+        direct = direct_feeds.fill(self.slug, rss + goog + gdelt + napi + brave, days) if direct_feeds else []
+        if direct:
+            counts['direct'] = len(direct)
         seen, dedup = set(), []
-        for a in rss + goog + gdelt + napi + brave + social:
+        for a in rss + goog + gdelt + napi + brave + direct + social:
             k = a.get('url') or a.get('title')
             tk = fold(a.get('title') or '')[:90]
             if k and k not in seen and tk not in seen:
