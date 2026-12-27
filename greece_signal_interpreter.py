@@ -35,6 +35,19 @@ VECTORS = list(VECTOR_LABEL.keys())
 PRESSURE_VECTORS = ['turkey_axis', 'migration_frontline', 'domestic_pressure']
 ANCHOR_VECTORS   = ['eu_anchor', 'nato_us', 'regional_alignment']
 
+# Dec 27 2026: the type of pressure each line stands for. With none stated, the GPI
+# took them all for kinetic. A dispute over sea, air and Cyprus is diplomatic until
+# shots are fired or forces move.
+VECTOR_PRESSURE = {
+    'turkey_axis':         'diplomatic',
+    'migration_frontline': 'humanitarian',
+    'domestic_pressure':   'governance',
+    'eu_anchor':           'diplomatic',
+    'nato_us':             'diplomatic',
+    'regional_alignment':  'diplomatic',
+}
+KINETIC_KINDS = {'greece_turkey_armed_incident', 'attack_on_greek_personnel', 'naval_standoff'}
+
 LADDER_WORD = {
     0: 'Baseline', 1: 'Rhetoric', 2: 'Pressure',
     3: 'Crisis', 4: 'Confrontation', 5: 'Rupture',
@@ -249,6 +262,7 @@ def build_top_signals(scan_data):
                                                      sev['level'], len(sev.get('outlets') or [])),
             'long_text':  (lead.get('title') or '')[:200],
             'category':   'severity_path',
+            'pressure_type': 'kinetic' if KINETIC_KINDS & set(sev.get('kinds') or []) else 'diplomatic',
         }); pri += 1
 
     # 1. Hottest vector with an article behind it
@@ -263,6 +277,7 @@ def build_top_signals(scan_data):
             'long_text':  (top_art.get('title') or a.get('description') or
                            VECTOR_LABEL[dominant] + ' is the lead vector this cycle.')[:200],
             'category':   dominant,
+            'pressure_type': VECTOR_PRESSURE[dominant],
         }); pri += 1
 
     # 2. Military corroboration (the compound read)
@@ -273,6 +288,7 @@ def build_top_signals(scan_data):
             'long_text':  military.get('note', 'Elevated Turkish/Greek military posture in the '
                                                'Aegean / East-Med theatre.')[:200],
             'category':   'military_corroboration',
+            'pressure_type': 'kinetic',
         }); pri += 1
 
     # 3. Migration sensor corroboration
@@ -283,6 +299,7 @@ def build_top_signals(scan_data):
             'long_text':  (migration.get('note', '') or
                            'Live Greece arrivals sensor is reporting flow.')[:200],
             'category':   'migration_frontline',
+            'pressure_type': 'humanitarian',
         }); pri += 1
 
     # 4. Diplomatic off-ramp
@@ -293,6 +310,7 @@ def build_top_signals(scan_data):
             'long_text':  ('Greece-Turkey detente track active -- High-Level Cooperation Council / '
                            'confidence-building measures running alongside the frozen disputes.')[:200],
             'category':   'diplomatic_track',
+            'pressure_type': 'diplomatic',
         }); pri += 1
 
     # 5. v1.1.0: Greek verifiers for Lebanon -- diplomatic, never a level
@@ -304,6 +322,7 @@ def build_top_signals(scan_data):
             'long_text':  ('Greece as a third-party verifier under the Lebanon-Israel framework: a '
                            'de-escalatory, diplomatic step. It does not raise a level.')[:200],
             'category':   'diplomatic_verifier',
+            'pressure_type': 'diplomatic',
         }); pri += 1
 
     return signals[:6]
