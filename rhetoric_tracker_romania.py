@@ -80,7 +80,8 @@ ACTORS = {
                      'consiliul suprem de aparare', 'romanian foreign ministry', 'mae', 'ministry of national defence',
                      'mapn', 'romanian parliament', 'motion of censure', 'motiune de cenzura'],
         'tripwires': [
-            ('censure_passed', 3, ['motion of censure passed', 'government falls', 'government dismissed',
+            # Dec 27 2026, the ripple sets the level (leader_exit.py).
+            ('censure_passed', 2, ['motion of censure passed', 'government falls', 'government dismissed',
                                    'motiunea de cenzura a trecut', 'guvernul a cazut']),
             ('csat_emergency', 2, ['csat emergency meeting', 'emergency csat', 'sedinta de urgenta a csat',
                                    'supreme defence council convened']),
@@ -382,7 +383,8 @@ CONFIG = {
         'strike_on_romanian_soil': ('anniversary', 'drill', 'exercise', 'simulation'),
         'drone_shot_down': ('exercise', 'drill', 'training'),
         'sabotage_carried_out': ('documentary', 'film', 'anniversary'),
-        'censure_passed': ('fails', 'failed', 'rejected', 'a picat'),
+        'censure_passed': ('fails', 'failed', 'rejected', 'a picat',
+                           'falls short', 'falls behind', 'falls foul', 'falls silent', 'falls flat', 'falls back', 'falls in line', 'falls out with', 'falls victim', 'falls further'),
     },
     'red_lines': RED_LINES, 'green_lines': GREEN_LINES,
     'meanings': MEANINGS, 'tripwire_plain': TRIPWIRE_PLAIN, 'tripwire_meaning': TRIPWIRE_MEANING,

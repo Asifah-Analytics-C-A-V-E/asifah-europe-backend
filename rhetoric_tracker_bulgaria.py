@@ -97,7 +97,8 @@ ACTORS = {
                      'народното събрание', 'вот на недоверие', 'йотова'],
         'requires_any': _BG_CONTEXT,
         'tripwires': [
-            ('government_falls', 3, ['no-confidence motion passed', 'government falls', 'government resigns',
+            # Dec 27 2026, the ripple sets the level (leader_exit.py).
+            ('government_falls', 2, ['no-confidence motion passed', 'government falls', 'government resigns',
                                      'government resigned', 'радев подаде оставка', 'правителството подаде оставка']),
             ('snap_election_called', 2, ['snap election called', 'early elections called', 'early parliamentary elections',
                                          'предсрочни избори']),
@@ -438,7 +439,8 @@ CONFIG = {
     'own_tld': '.bg/',
     'foreign_markers': ('hagia sofia',),
     'exclusions': {
-        'government_falls': ('survives', 'survived', 'fails', 'failed', 'rejected'),
+        'government_falls': ('survives', 'survived', 'fails', 'failed', 'rejected',
+                             'falls short', 'falls behind', 'falls foul', 'falls silent', 'falls flat', 'falls back', 'falls in line', 'falls out with', 'falls victim', 'falls further'),
         'sabotage_carried_out_bg': ('documentary', 'anniversary', 'trial of', 'years ago'),
         'port_struck_bg': ('exercise', 'drill', 'simulation'),
         'drone_on_bg_soil': ('exercise', 'drill', 'training'),
