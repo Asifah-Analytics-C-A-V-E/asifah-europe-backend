@@ -2531,6 +2531,56 @@ def _pi_target_rx(target):
     return _pi_rx_cache[target]
 
 
+PI_REPOST_FIX_LIVE = False   # Dec 27 2026: flip to True once the shadow numbers are reviewed
+
+
+def _momentum(recent, older, days_analyzed):
+    """(label, multiplier): the same rule as calculate_threat_probability."""
+    if recent > 0 and older > 0:
+        recent_density = recent / 2.0
+        older_density = older / (days_analyzed - 2) if days_analyzed > 2 else older
+        ratio = recent_density / older_density if older_density > 0 else 2.0
+        if ratio > 1.5:
+            return 'increasing', 1.2
+        if ratio < 0.7:
+            return 'decreasing', 0.8
+    return 'stable', 1.0
+
+
+def _repost_fixed_index(articles, details, days_analyzed, base_score, baseline_adjustment,
+                        rhetoric_boost, mil_boost, advisory_floor):
+    """The index with headline repeats dropped and each news outlet capped
+    (pressure_index 1.1.0). details[i] belongs to articles[i]."""
+    try:
+        repeats = pressure_index.headline_repeats(articles)
+        rows = [d for i, d in enumerate(details) if i not in repeats]
+        capped, shares = pressure_index.cap_outlets(
+            [(d['source'], d['contribution'], d.get('is_social_source')) for d in rows])
+        per_outlet = {}
+        for d in rows:
+            if not d.get('is_social_source') and d['contribution'] > 0:
+                per_outlet[d['source']] = per_outlet.get(d['source'], 0.0) + d['contribution']
+        top = max(per_outlet.items(), key=lambda kv: kv[1]) if per_outlet else ('', 0.0)
+        recent = sum(1 for d in rows if d.get('recent'))
+        _, mult = _momentum(recent, len(rows) - recent, days_analyzed)
+        weighted = sum(capped) * mult
+        social = sum(1 for d in rows if d.get('is_social_source'))
+        sources = len(set(d['source'] for d in rows))
+        weighted += min(5.0, max(0, sources - 3) * 0.4)
+        if social and len(rows) - social >= 2:
+            weighted += min(4.0, social * 0.35)
+        points = base_score + baseline_adjustment + (weighted if weighted < 0 else weighted * 0.8)
+        raw = max(10.0, float(points))
+        prob = pressure_index.finalize(raw, {'rhetoric': rhetoric_boost, 'military': mil_boost}, floor=advisory_floor)
+        return {'probability': prob, 'raw_points': round(raw + rhetoric_boost + mil_boost, 1),
+                'article_count': len(rows), 'repeats_dropped': len(repeats), 'weighted_score': round(weighted, 2),
+                'outlets_capped': shares, 'top_outlet': top[0], 'top_outlet_points': round(top[1], 2),
+                'news_points': round(sum(per_outlet.values()), 2), 'live': PI_REPOST_FIX_LIVE}
+    except Exception as e:
+        return {'probability': None, 'error': str(e)[:120], 'repeats_dropped': 0, 'outlets_capped': {},
+                'raw_points': 0, 'live': False}
+
+
 def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
     """
     Calculate sophisticated threat probability score.
@@ -2596,18 +2646,24 @@ def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
 
         weighted_score += article_contribution
 
+        is_recent = False
         try:
             pub_dt = datetime.fromisoformat(published_date.replace('Z', '+00:00'))
             age_hours = (current_time - pub_dt).total_seconds() / 3600
 
             if age_hours <= 48:
                 recent_articles += 1
+                is_recent = True
             else:
                 older_articles += 1
         except Exception:
             older_articles += 1
 
         article_details.append({
+            'title': title,                    # Dec 27 2026: the headline that scored, shown on the card
+            'url': article.get('url', ''),
+            'publishedAt': published_date,
+            'recent': is_recent,
             'source': source_name,
             'source_weight': source_weight,
             'time_decay': round(time_decay, 3),
@@ -2748,6 +2804,22 @@ def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
     if total_boost > 0:
         print(f'[Europe v1.2] {target} boost: rhetoric +{rhetoric_boost} (L{rhetoric_level}) + mil +{mil_boost} ({mil_posture}) = +{total_boost} | {pre_boost}% → {probability}%')
 
+    # Dec 27 2026 (pressure_index 1.1.0): REPOSTS AND ONE OUTLET'S SHARE.
+    # The same story posted again under a new address counted once per copy, and
+    # one outlet could add without limit (Latvia 45 -> 71 on one site's copies of
+    # a closed death probe). The fixed index drops headline repeats and caps each
+    # news outlet at pressure_index.OUTLET_CAP points. Until PI_REPOST_FIX_LIVE is
+    # True it is computed and shown beside the published index, never published.
+    repost_fix = _repost_fixed_index(articles, article_details, days_analyzed, base_score,
+                                     baseline_adjustment, rhetoric_boost, mil_boost, advisory_floor)
+    if PI_REPOST_FIX_LIVE:
+        probability = repost_fix['probability']
+        raw_points = repost_fix['raw_points'] - total_boost
+    if repost_fix['probability'] != probability or repost_fix['repeats_dropped'] or repost_fix['outlets_capped']:
+        print(f"[{target}] Repost fix: {'LIVE' if PI_REPOST_FIX_LIVE else 'shadow'} index {repost_fix['probability']}% "
+              f"(published {probability}%), {repost_fix['repeats_dropped']} reposts dropped, "
+              f"outlets capped: {repost_fix['outlets_capped'] or 'none'}")
+
     print(f"[Europe v1.1] {target} scoring:")
     print(f"  Base score: {base_score}")
     print(f"  Baseline adjustment: {baseline_adjustment}")
@@ -2795,6 +2867,7 @@ def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
             'military_boost':         mil_boost,
             'time_decay_applied': True,
             'source_weighting_applied': True,
+            'repost_fix': repost_fix,         # Dec 27 2026: shadow until PI_REPOST_FIX_LIVE
             'formula': 'max(base(25) + adjustment + (weighted_score * 0.8), advisory_floor)'
         },
         'top_contributors': sorted(article_details,
@@ -4575,11 +4648,14 @@ def _run_threat_scan(target, days=7):
     top_contributors = scoring_result.get('top_contributors', [])
 
     for contributor in top_contributors:
-        matching_article = None
-        for article in all_articles:
-            if article.get('source', {}).get('name', '') == contributor['source']:
-                matching_article = article
-                break
+        # Dec 27 2026: each contributor carries its own headline. Matching on the
+        # outlet's name showed that outlet's first story for every one it ran.
+        matching_article = contributor if contributor.get('title') else None
+        if matching_article is None:
+            for article in all_articles:
+                if article.get('source', {}).get('name', '') == contributor['source']:
+                    matching_article = article
+                    break
 
         if matching_article:
             top_articles.append({

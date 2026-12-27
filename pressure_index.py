@@ -1,6 +1,6 @@
 """
 pressure_index.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
-v1.0.0 -- 23 December 2026
+v1.1.0 -- 27 December 2026 (v1.0.0: 23 December 2026)
 
 ONE WAY TO MEASURE THE PRESSURE INDEX, IN EVERY REGION.
 
@@ -39,13 +39,27 @@ PUBLIC API
   terms_regex(terms)                           -> compiled regex (accent-blind)
   relevant_articles(articles, rx, non_english=NON_ENGLISH_LANGS)
                                                -> (kept, off_topic, repeats)
+  headline_key(title)                          -> str ('' when too short to trust)
+  headline_repeats(articles)                   -> set of indexes (v1.1.0)
+  cap_outlets(rows, cap=OUTLET_CAP)            -> (capped contributions, {outlet: share kept}) (v1.1.0)
+
+v1.1.0 (27 Dec 2026): THE SAME STORY POSTED AGAIN UNDER A NEW ADDRESS.
+Rule 2 matched repeats by web address only. A site that posts one story again
+and again gives each copy a new address ("...-wrongdoing-13/"), so every copy
+counted: on 27 Dec one Ghanaian site's copies of a closed death probe doubled
+the stories counted for Latvia, and its index went from 45 to 71 with no event
+behind it. headline_repeats() finds a headline already counted, with the
+outlet's name and punctuation taken off. cap_outlets() stops one outlet from
+adding more than OUTLET_CAP points however many stories it runs. Both are
+opt-in: relevant_articles() behaves as in v1.0.0, so a backend changes only
+when it calls them.
 """
 
 import math
 import re
 import unicodedata
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 TOP = 95.0
 KNEE = 60.0
@@ -157,3 +171,50 @@ def relevant_articles(articles, rx, non_english=NON_ENGLISH_LANGS, keep=None):
             seen.add(key)
         kept.append(a)
     return kept, off_topic, repeats
+
+
+# v1.1.0 (27 Dec 2026): reposts under a new address, and one outlet's share.
+OUTLET_CAP = 10.0
+_TAIL_RX = re.compile(r"\s+[-\u2013\u2014|]\s+(?:[^\s\-\u2013\u2014|]+\s?){1,5}$")   # " - Outlet Name", five words at most
+_PUNCT_RX = re.compile(r"[^\w\s]", re.UNICODE)
+
+
+def headline_key(title):
+    """The headline with the outlet's name, accents and punctuation taken off, in
+    lower case. '' when fewer than five words are left, because short headlines
+    ("Breaking news", "Live updates") repeat without being the same story."""
+    t = ' '.join(str(title or '').split())
+    t = _TAIL_RX.sub('', t)
+    words = _PUNCT_RX.sub(' ', _fold(t)).split()
+    return ' '.join(words)[:120] if len(words) >= 5 else ''
+
+
+def headline_repeats(articles):
+    """Indexes of the articles whose headline was already seen earlier in the list."""
+    seen, out = set(), set()
+    for i, a in enumerate(articles or []):
+        k = headline_key((a or {}).get('title') if isinstance(a, dict) else '')
+        if not k:
+            continue
+        if k in seen:
+            out.add(i)
+        seen.add(k)
+    return out
+
+
+def cap_outlets(rows, cap=OUTLET_CAP):
+    """rows: [(outlet, contribution, exempt)]. Returns (contributions, shares).
+    One outlet's positive points above `cap` are scaled down to `cap`; negative
+    points (calming stories) and exempt rows (social posts, each its own author)
+    are kept as they are. shares maps each capped outlet to the share kept."""
+    totals = {}
+    for outlet, c, exempt in rows:
+        if not exempt and (c or 0) > 0:
+            key = str(outlet or '?').strip().lower()
+            totals[key] = totals.get(key, 0.0) + float(c)
+    shares = {k: cap / v for k, v in totals.items() if v > cap}
+    out = []
+    for outlet, c, exempt in rows:
+        key = str(outlet or '?').strip().lower()
+        out.append(float(c or 0) * shares[key] if (not exempt and (c or 0) > 0 and key in shares) else float(c or 0))
+    return out, {k: round(v, 3) for k, v in shares.items()}
