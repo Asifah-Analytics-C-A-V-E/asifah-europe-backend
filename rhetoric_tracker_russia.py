@@ -2937,6 +2937,14 @@ def run_russia_rhetoric_scan(force=False):
             _theatre_level = result.get('theatre_level', _theatre_level)
         except Exception as _lg_err:
             print(f"[Russia Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+        # Dec 28 2026, the site owner's rule: Russia holds L4 while its war on Ukraine goes on, also on a
+        # quiet or a failed scan. It goes to L3 only when Ukraine's own truce rule does (war_floor.py).
+        try:
+            import war_floor
+            result = war_floor.hold(result, 'russia', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS)
+            _theatre_level = result.get('theatre_level', _theatre_level)
+        except Exception as _wf_err:
+            print(f"[War Floor] russia skipped: {str(_wf_err)[:80]}")
 
         # Write to Redis
         _redis_set(RHETORIC_CACHE_KEY, result)
