@@ -1929,7 +1929,13 @@ def _level_reasons(trackers):
         import level_reasons
         entries = {t: (d.get('raw') or {}, (d.get('levels') or {}).get('threat', 0), None)
                    for t, d in (trackers or {}).items()}
-        return {t: r for t, r in level_reasons.build_region(entries).items() if r}
+        out = {t: r for t, r in level_reasons.build_region(entries).items() if r}
+        try:            # Russia rests at L4 while its war goes on: then the war is the reason (war_floor.py)
+            import war_floor
+            out = {t: war_floor.on_reason(r, entries[t][0], entries[t][1]) for t, r in out.items()}
+        except Exception as _wf_err:
+            print(f"[Europe BLUF] war line skipped: {str(_wf_err)[:80]}")
+        return out
     except Exception as e:
         print(f"[Europe BLUF] level reasons unavailable: {str(e)[:160]}")
         return {}
