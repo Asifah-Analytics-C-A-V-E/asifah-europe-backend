@@ -13,9 +13,10 @@ THE SO WHAT (why Finland matters)
             calls Russian-organised migration. President Alexander Stubb;
             PM Petteri Orpo's coalition faces an election on 18 April 2027.
   Regional: on 23 Dec 2026 Finnish F/A-18s shot down an object that radar
-            showed crossing the eastern border; the Air Force commander
-            could not yet say whether it was a drone or a missile, and
-            officials had not named a launching country. In November a
+            showed crossing the eastern border. On 25 Dec Stubb said it was
+            "highly likely" a Russian cruise missile; on 28 Dec Putin told
+            him by phone it entered by technical fault and apologised
+            (Yle, presidentti.fi, Verkkouutiset). In November a
             Russian military cargo ship (Sparta II) was hit by drones,
             likely Ukrainian, in the Gulf of Finland and drifted into Finnish
             waters. Cables and pipelines to Estonia have been cut before.
@@ -56,6 +57,12 @@ Dated facts (Dated Dec 23 2026; re-verify ~Feb 2027):
     preliminary investigation, contacted Russia's border service; Defence
     Forces: "no military threat to Finland"; Stubb: "War is being waged close
     to our borders" (Yle, Euronews, UNN, Xinhua, 23-24 Dec 2026).
+  * 25 Dec 2026: Stubb: the object was "highly likely" a Russian cruise
+    missile; Finland summoned Russia's ambassador; a second airspace
+    violation reported days later (Yle, Reuters, BBC, France 24).
+  * 28 Dec 2026: Putin phoned Stubb (at Putin's initiative), said the missile
+    entered Finland by technical fault and apologised; Stubb asked for a full
+    explanation (presidentti.fi, Yle, Verkkouutiset, 28-29 Dec 2026).
   * 26 Nov 2026: border closure extended from 1 Dec 2026 to 31 Dec 2028
     (The Moscow Times).
   * 21 Nov 2026: Sparta II hit by drones west of Gogland; Finland said Ukraine
@@ -285,8 +292,9 @@ RED_LINES = [
              'War. A strike that hurts people would put the question of who launched it, and NATO\'s answer, front and centre.')},
     {'id': 'shootdown', 'label': 'Finland shoots down an object from the east',
      'tripwires': ['shot_down_fi'],
-     'why': ('One shoot-down can be an accident of Russia\'s war. A pattern is pressure. Watch whether officials name a '
-             'launching country and whether Finland asks for NATO consultations.')},
+     'why': ('One shoot-down can be an accident of Russia\'s war. A pattern is pressure. Moscow called the 23 December '
+             'missile a technical fault (28 December 2026). Watch for a second object and whether Finland asks for '
+             'NATO consultations.')},
     {'id': 'cables', 'label': 'Undersea cables or pipelines in the Gulf of Finland are cut',
      'tripwires': ['cable_cut_fi'],
      'why': ('Balticconnector (2023) and Estlink 2 (2024) were damaged by ships dragging anchors. Another cut hits power '
@@ -323,7 +331,8 @@ MEANINGS = {
                   'Russian jamming, and a Russian helicopter entered Finnish airspace in November 2026. On 23 December 2026 '
                   'Finnish jets shot down an object that radar showed crossing the eastern border.'),
         'global': ('Each object tests how NATO treats its airspace: shoot down, or track and protest. Finland now shoots. '
-                   'Officials had not said by 23 December whether that object was a drone or a missile, or who launched it.'),
+                   'On 25 December President Stubb said it was highly likely a Russian cruise missile. On 28 December Putin '
+                   'told Stubb that it entered Finland by a technical fault, and apologised.'),
         'not_implied': 'An air alert or a no-fly zone during a Ukrainian strike on a Russian port is routine.',
     },
     'gulf': {
@@ -441,8 +450,9 @@ VECTOR_SO_WHAT = {
 }
 STANDING_SO_WHAT = [
     'What the 23 December 2026 shoot-down means: the Air Force commander believes it was the first time Finland fired on '
-    'a hostile target inside its borders since the Second World War. Officials had not yet said what the object was or '
-    'who launched it.',
+    'a hostile target inside its borders since the Second World War. On 25 December Stubb said it '
+    'was highly likely a Russian cruise missile. On 28 December Putin told him it entered by a technical fault, and '
+    'apologised.',
     'Does Russia have imperial aims in Finland? Russia ruled Finland from 1809 to 1917 and took Karelia in the wars of '
     '1939-44. Moscow claims no Finnish land today, but it re-created its Leningrad Military District in 2024, citing '
     'Finland joining NATO.',

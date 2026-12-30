@@ -1104,7 +1104,7 @@ TARGET_BASELINES = {
     # border with Russia; same base as Poland and the Baltics (+5).
     'finland': {
         'base_adjustment': +5,
-        'description': 'Front-line NATO state with a 1,340 km border with Russia, closed since Dec 2023 (to end-2028); an object from the east shot down over central Finland (Dec 23 2026, type and origin unconfirmed); drones straying from Ukrainian strikes on Russian Baltic ports; the Gulf of Finland war at sea and cable cuts; Lapland facing the Kola Peninsula and NATO\'s Sweden-led land force in Rovaniemi'
+        'description': 'Front-line NATO state with a 1,340 km border with Russia, closed since Dec 2023 (to end-2028); an object from the east shot down over central Finland (Dec 23 2026; Stubb: highly likely a Russian cruise missile, Putin called it a technical fault on Dec 28); drones straying from Ukrainian strikes on Russian Baltic ports; the Gulf of Finland war at sea and cable cuts; Lapland facing the Kola Peninsula and NATO\'s Sweden-led land force in Rovaniemi'
     },
 }
 
