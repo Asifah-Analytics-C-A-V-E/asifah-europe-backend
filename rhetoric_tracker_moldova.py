@@ -65,6 +65,10 @@ import requests
 import feedparser
 import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 from flask import request, jsonify
+try:
+    import direct_feeds                 # Dec 30 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 
 from moldova_signal_interpreter import interpret_signals
 
@@ -799,6 +803,13 @@ def _fetch_all_articles():
         if got:
             sensing['brave']['ok'] += 1
         articles.extend(got)
+
+    # Dec 30 2026: when Google refused a search of this scan, the country's own outlets
+    # stand in for it (direct_feeds.py). A scan with no refused search is unchanged.
+    if direct_feeds:
+        for a in direct_feeds.fill('moldova', articles, 7):
+            articles.append(dict(a, source_type='direct',
+                                 language={'en': 'eng', 'ro': 'ron'}.get(a.get('language'), 'eng')))
 
     seen, unique = set(), []
     for a in articles:
