@@ -30,6 +30,7 @@ from datetime import datetime, timezone, timedelta
 
 import requests
 
+from post_ads import without_ads
 # No-login backup reader (same file as the Middle East backend)
 try:
     from telegram_public import fetch_public_channels
@@ -1044,8 +1045,12 @@ async def _async_fetch_messages(channels, hours_back=24):
                                              meta_fn=get_channel_meta, label='Europe'):
                 # Same shape as the login records below: 200-character title, no
                 # body, so trackers score both kinds alike.
-                rec['title'] = rec['title'][:200]
-                rec.pop('body', None)
+                text = rec.pop('body', None) or rec['title']
+                title = without_ads(text)
+                if not title:                   # nothing but an advert
+                    print(f"[Telegram Europe] @{rec['channel']}: advert only, skipped: {text[:120]!r}")
+                    continue
+                rec['title'] = title[:200]
                 messages.append(rec)
         except Exception as e:
             print(f"[Telegram Europe] backup reader error: {str(e)[:120]}")
@@ -1134,8 +1139,12 @@ async def _login_fetch(channels, hours_back, done):
                 channel_count = 0
                 for msg in history.messages:
                     if msg.date and msg.date.replace(tzinfo=timezone.utc) > since and msg.message:
+                        title = without_ads(msg.message)
+                        if not title:           # nothing but an advert
+                            print(f"[Telegram Europe] @{channel}: advert only, skipped: {msg.message[:120]!r}")
+                            continue
                         messages.append({
-                            'title': msg.message[:200],
+                            'title': title[:200],
                             'url': f'https://t.me/{channel}/{msg.id}',
                             'published': msg.date.replace(tzinfo=timezone.utc).isoformat(),
                             'query': f'telegram_{channel}',
