@@ -41,7 +41,11 @@ check('shares', shares, {'a': 0.5})
 #    site, 40 social posts, 20 different stories from four outlets.
 src = open(os.path.join(ROOT, 'app.py')).read()
 tree = ast.parse(src)
-ns = {'pressure_index': pi, 'PI_REPOST_FIX_LIVE': False}
+live = [n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') in ('PI_REPOST_FIX_LIVE', 'PI_OUTLET_CAP')]
+consts = {n.targets[0].id: ast.literal_eval(n.value) for n in live}
+check('fix is live (Dec 30 2026)', consts.get('PI_REPOST_FIX_LIVE'), True)
+check('Europe outlet cap is 5', consts.get('PI_OUTLET_CAP'), 5.0)
+ns = {'pressure_index': pi, 'PI_REPOST_FIX_LIVE': True, 'PI_OUTLET_CAP': consts.get('PI_OUTLET_CAP')}
 for node in tree.body:
     if isinstance(node, ast.FunctionDef) and node.name in ('_momentum', '_repost_fixed_index'):
         exec(compile(ast.Module([node], []), 'app.py', 'exec'), ns)
@@ -66,9 +70,16 @@ if not fix['probability'] < old_index:
 # 5. A real week stays: twenty different stories from eight outlets lose nothing.
 arts, det = [], []
 for i in range(20):
-    add('Russian drone crashes in eastern Latvia, story %d from the border' % i, 'Outlet %d' % (i % 8), 2.0)
+    add('Russian drone crashes in eastern Latvia, story %d from the border' % i, 'Outlet %d' % (i % 8), 1.5)
 fix = ns['_repost_fixed_index'](arts, det, 7, 25, 5, 0, 0, 0)
 check('real week: nothing dropped', (fix['repeats_dropped'], fix['outlets_capped']), (0, {}))
+
+# 6. With cap 5, one outlet that runs ten different stories adds 5 points, not 15.
+arts, det = [], []
+for i in range(10):
+    add('Latvian site story number %d about the closed death probe in Riga' % i, 'One site', 1.5)
+fix = ns['_repost_fixed_index'](arts, det, 7, 25, 5, 0, 0, 0)
+check('one outlet capped at 5', fix['outlets_capped'], {'one site': round(5 / 15, 3)})
 
 for f in fails:
     print('FAIL', f)
