@@ -2531,7 +2531,8 @@ def _pi_target_rx(target):
     return _pi_rx_cache[target]
 
 
-PI_REPOST_FIX_LIVE = False   # Dec 27 2026: flip to True once the shadow numbers are reviewed
+PI_REPOST_FIX_LIVE = True    # Dec 30 2026: live after review of the shadow numbers (Dec 27: shadow only)
+PI_OUTLET_CAP = 5.0          # Dec 30 2026: one news outlet adds at most 5 points here (the shared default is 10)
 
 
 def _momentum(recent, older, days_analyzed):
@@ -2555,7 +2556,7 @@ def _repost_fixed_index(articles, details, days_analyzed, base_score, baseline_a
         repeats = pressure_index.headline_repeats(articles)
         rows = [d for i, d in enumerate(details) if i not in repeats]
         capped, shares = pressure_index.cap_outlets(
-            [(d['source'], d['contribution'], d.get('is_social_source')) for d in rows])
+            [(d['source'], d['contribution'], d.get('is_social_source')) for d in rows], cap=PI_OUTLET_CAP)
         per_outlet = {}
         for d in rows:
             if not d.get('is_social_source') and d['contribution'] > 0:
@@ -2808,11 +2809,11 @@ def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
     # The same story posted again under a new address counted once per copy, and
     # one outlet could add without limit (Latvia 45 -> 71 on one site's copies of
     # a closed death probe). The fixed index drops headline repeats and caps each
-    # news outlet at pressure_index.OUTLET_CAP points. Until PI_REPOST_FIX_LIVE is
-    # True it is computed and shown beside the published index, never published.
+    # news outlet at PI_OUTLET_CAP points. Live since Dec 30 2026 (PI_REPOST_FIX_LIVE);
+    # set it to False to go back to the old index, which is then shown beside it.
     repost_fix = _repost_fixed_index(articles, article_details, days_analyzed, base_score,
                                      baseline_adjustment, rhetoric_boost, mil_boost, advisory_floor)
-    if PI_REPOST_FIX_LIVE:
+    if PI_REPOST_FIX_LIVE and repost_fix.get('probability') is not None:   # on an error the old index stays
         probability = repost_fix['probability']
         raw_points = repost_fix['raw_points'] - total_boost
     if repost_fix['probability'] != probability or repost_fix['repeats_dropped'] or repost_fix['outlets_capped']:
@@ -2867,7 +2868,7 @@ def calculate_threat_probability(articles, days_analyzed=7, target='ukraine'):
             'military_boost':         mil_boost,
             'time_decay_applied': True,
             'source_weighting_applied': True,
-            'repost_fix': repost_fix,         # Dec 27 2026: shadow until PI_REPOST_FIX_LIVE
+            'repost_fix': repost_fix,         # Dec 30 2026: live when PI_REPOST_FIX_LIVE
             'formula': 'max(base(25) + adjustment + (weighted_score * 0.8), advisory_floor)'
         },
         'top_contributors': sorted(article_details,
