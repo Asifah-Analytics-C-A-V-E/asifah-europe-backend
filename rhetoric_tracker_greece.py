@@ -83,6 +83,7 @@ except ImportError:
 RHETORIC_CACHE_KEY  = 'rhetoric:greece:latest'
 RHETORIC_CACHE_TTL  = 12 * 3600
 SCAN_INTERVAL_HOURS = 6
+SCAN_RETRY_SEC      = 30 * 60   # wait after a scan that saved nothing
 HISTORY_MAX_ENTRIES = 120
 
 # Shared cross-tracker fingerprints (written by other backends, same Redis)
@@ -1493,17 +1494,39 @@ def _bg_scan():
         _rhetoric_lock.release()
 
 
+def _seconds_until_due(cached):
+    """How long the saved scan stays fresh: 0 means scan now. A restart does not
+    scan again while the saved scan is less than SCAN_INTERVAL_HOURS old."""
+    try:
+        taken = datetime.fromisoformat(str((cached or {}).get('scanned_at') or '').replace('Z', '+00:00'))
+        if taken.tzinfo is None:
+            taken = taken.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - taken).total_seconds()
+    except Exception:
+        return 0
+    return max(0, SCAN_INTERVAL_HOURS * 3600 - max(0, age))
+
+
 def _start_background_loop():
+    # Dec 30 2026: this loop scanned only when the saved scan was gone. A scan is
+    # kept 12 hours and the loop looked every 6, so after a restart or a page visit
+    # Greece could read L0 "Scanning..." for hours (almost 5 on Dec 28). It now
+    # scans when the saved scan is 6 hours old, 6 hours before it runs out.
     def loop():
         time.sleep(90)   # boot delay
+        misses = 0
         while True:
+            wait = 0
             try:
-                cached = _redis_get(RHETORIC_CACHE_KEY)
-                if not cached:
+                wait = _seconds_until_due(_redis_get(RHETORIC_CACHE_KEY))
+                if not wait:
                     _bg_scan()
+                    wait = _seconds_until_due(_redis_get(RHETORIC_CACHE_KEY))
             except Exception as e:
                 print(f'[Greece Rhetoric] loop error: {str(e)[:80]}')
-            time.sleep(SCAN_INTERVAL_HOURS * 3600)
+            # A scan that saved nothing is tried again soon, three times. Then it waits as usual.
+            misses = 0 if wait else misses + 1
+            time.sleep(max(wait, SCAN_RETRY_SEC) if misses <= 3 else SCAN_INTERVAL_HOURS * 3600)
     t = threading.Thread(target=loop, daemon=True)
     t.start()
     print('[Greece Rhetoric] Background scan loop started')
