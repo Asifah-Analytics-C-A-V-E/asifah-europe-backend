@@ -1,4 +1,4 @@
-"""Dec 31 2026: the Greenland statement lines, on real headlines of 2025 and 2026.
+"""Dec 31 2026: the Greenland statement lines, on headlines of 2025 and 2026.
 
 Each row is (line, the headline as printed, 1 = belongs on the line, 0 = does not).
 The rules were written on other headlines first and then met these; the misses were fixed after.
@@ -190,6 +190,59 @@ HEADLINES = [
     ('us_claim', 'Denmark approves security deal with U.S. and Greenland', 0),
     ('us_force', 'Denmark approves security deal with U.S. and Greenland', 0),
     ('us_claim', "Danes boycott US goods: 'We need control over our own shopping', says Greenland shopper", 0),
+    # Second review, Dec 31: made-up headlines, then more real ones.
+    ('us_claim', "Trump says US 'controls' Greenland after Cuba strike", 1),
+    ('us_claim', "Trump's envoy Landry says Greenland should be American", 1),
+    ('us_moves', "Trump's envoy Landry says Greenland should be American", 0),
+    ('us_moves', 'Vance to visit Pituffik base in January', 1),
+    ('pushback', 'Danish PM says Greenland belongs to Greenlanders after Trump claim', 1),
+    ('us_claim', 'Danish PM says Greenland belongs to Greenlanders after Trump claim', 0),
+    ('us_claim', 'Trump jokes Greenland will be 51st state', 1),
+    ('us_claim', 'Trump says the United States controls Greenland now', 1),
+    ('us_claim', 'Vance: Greenland should be part of the United States', 1),
+    ('us_claim', 'Trump says Greenland will become part of America', 1),
+    ('us_claim', "Trump calls Greenland the '52nd state'", 1),
+    ('us_claim', 'Trump: Grønland bør være amerikansk', 1),
+    ('us_claim', "Greenland's leader says island will never be the 51st state, answering Trump", 0),
+    ('pushback', "Greenland's leader says island will never be the 51st state, answering Trump", 1),
+    ('us_claim', 'Poll: Most Americans say Greenland should not be American', 0),
+    ('us_claim', 'Trump says Greenland should control its own minerals', 0),
+    ('us_moves', 'Rubio to visit Nuuk next month', 1),
+    ('us_moves', 'US to send more troops to Pituffik in January', 1),
+    ('us_moves', "Looking back: Vance's visit to Pituffik in January", 0),
+    ('us_moves', 'US troops left Pituffik in January, records show', 0),
+    ('us_moves', 'Trump envoy Landry arrives in Nuuk', 1),
+    ('pushback', 'Greenland belongs to its people, says Nielsen after Trump remarks', 1),
+    ('pushback', 'Frederiksen: Grønland tilhører grønlænderne', 1),
+    ('pushback', 'Egede tells Trump that Greenland is for Greenlanders', 1),
+    ('pushback', 'Trump says Greenland belongs to the United States', 0),
+    ('us_claim', 'Trump says Greenland belongs to the United States', 1),
+    ('us_claim', 'US controls Greenland airspace under pact, Pentagon says', 0),
+    ('us_claim', "Denmark controls Greenland's foreign policy, Trump told", 0),
+    ('us_claim', 'Greenland independence is possible but joining the US unlikely, Denmark says', 0),
+    ('independence', 'Greenland independence is possible but joining the US unlikely, Denmark says', 1),
+    ('us_claim', 'Trump says U.S. needs Greenland for defense; Denmark says no', 1),
+    ('pushback', 'Trump says U.S. needs Greenland for defense; Denmark says no', 1),
+    ('independence', 'Greenland may become independent but not a US state, Denmark says', 1),
+    ('us_claim', 'Greenland may become independent but not a US state, Denmark says', 0),
+    ('us_claim', 'Greenland takeover by United States ‘will happen’, Trump predicts', 1),
+    ('us_claim', "Trump's threat over Greenland isn't over and done yet, warns Danish foreign minister", 0),
+    ('us_force', "Trump's threat over Greenland isn't over and done yet, warns Danish foreign minister", 0),
+    ('pushback', "Greenland says 'no thank you' to Trump hospital boat", 1),
+    ('pushback', "Greenland rejects Trump's hospital ship proposal, citing existing free healthcare system", 1),
+    ('us_moves', 'Trump announces medical mission to Greenland amid strained U.S.-Denmark relations', 1),
+    ('pushback', 'Greenland PM says thanks but no thanks to Trump hospital ship offer', 1),
+    ('us_offer', 'Greenland PM says thanks but no thanks to Trump hospital ship offer', 0),
+    ('us_claim', 'Trump says he will control Greenland after deal is reached. Is he right?', 1),
+    ('us_claim', "Trump signs security agreement with Greenland and Denmark, but isn't 'complete' change", 0),
+    ('us_claim', 'Trump says US has ‘permanent control’ of Greenland security: Does it?', 1),
+    ('pushback', 'Denmark pushes back as Trump touts Greenland oil and mineral deals', 1),
+    ('minerals', 'Denmark pushes back as Trump touts Greenland oil and mineral deals', 1),
+    ('us_force', 'US and Denmark reach security deal after Trump’s threats to take over Greenland', 0),
+    ('us_claim', 'US designs on Greenland unchanged, PM says after meeting Trump envoy', 0),
+    ('us_offer', "What are the details of Trump's new Greenland 'deal'? And why did he back down from acquiring the whole Arctic island?", 0),
+    ('us_trade', "What are the details of Trump's new Greenland 'deal'? And why did he back down from acquiring the whole Arctic island?", 0),
+    ('us_trade', 'Trump told Danish leader he wants Greenland, officials say', 0),
 ]
 
 NOW = datetime(2026, 12, 31, 16, tzinfo=timezone.utc)
@@ -245,6 +298,8 @@ def main():
     scan = {'theatre_level': 1, 'actors': {'us_pressure': {'level': 1}}, 'us_pressure_level': 1}
     before = {k: scan[k] for k in ('theatre_level', 'us_pressure_level')}
     G.attach(scan, WEEK, now=NOW)
+    mars = G.read([art("Trump says US 'controls' Greenland after Cuba strike", 'A', 30), art('Trump says Greenland is ours after Cuba strike', 'B', 30)], now=NOW)
+    check('a US headline is not quoted as the Danish answer on Cuba', 'spoke out' in mars['read'], False)
     check('attach moves no level', {k: scan[k] for k in before}, before)
 
     # Two stories must not add up to a rumor that neither of them reports.

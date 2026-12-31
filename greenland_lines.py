@@ -69,8 +69,11 @@ _OWN = [
     r"\b(?:total|full|complete|permanent|absolute)\w* (?:and \w+ )?control\b", r"\btotal kontrol\b", r"\bpermanent kontrol\b",
     r"\b%s\b(?:,? \w+){0,2} (?:is|er|now) (?:now |nu )?(?:['’‘\"“”]? ?)?(?:ours|vores|american|amerikansk)\b" % _GL,
     r"\b%s is (?:ours|mine)\b" % _GL,
-    r"\b(?:got|have|has|had|own|owns|control|controls|fået|ejer|har|taken|secured|won) (?:now |nu )?(?:total |full |permanent )?(?:control (?:of|over) )?%s\b" % _GL,
+    r"(?<!denmark )(?<!danmark )(?<!greenlanders )\b(?:got|have|has|had|own|owns|control|controls|fået|ejer|har|taken|secured|won) (?:now |nu )?(?:total |full |permanent )?(?:control (?:of|over) )?%s\b" % _GL,
     r"\b%s\b.{0,20}\b(?:forever|for ever|for evigt)\b" % _GL, r"\b(?:forever|for evigt)\b.{0,20}\b%s\b" % _GL,
+    r"\b%s (?:should|will|would|must|could|b[øo]r|skal|vil) (?:soon )?(?:be|become|v[æe]re|blive) (?:\w+ ){0,2}?(?:ours|vores|american|amerikansk|part of (?:the )?(?:us|u\.s\.|usa|united states|america))\b" % _GL,
+    # "The 51st state" counts, also as a joke: Nuuk and Copenhagen have to answer it either way.
+    r"\b5[1-9](?:st|nd|rd|th) state\b", r"\b5[1-9]\.? (?:amerikanske )?(?:del)?stat\b",
     r"\bbelongs? to (?:the )?(?:us|u\.s\.|usa|united states|america)\b", r"\bclaims? (?:about|on|over|to|of) (?:owning )?%s\b" % _GL,
     r"\b%s(?:['’]s)? (?:control |ownership )?claims?\b" % _GL, r"\bownership of %s\b" % _GL,
     r"\b%s ownership\b" % _GL, r"\bneeds? %s\b" % _GL, r"\baim\w* (?:for|at) (?:control|ownership)\b",
@@ -86,7 +89,8 @@ _REJECT = (r"(?:reject\w*|den(?:y|ies|ied)|rebuk\w*|hits? back|hit back|slaps? d
            r"turn(?:s|ed) down|declin\w*|condemn\w*|disput\w*|contradict\w*|corrects?|dismiss\w*|protest\w*|not for sale|"
            r"(?:does|do|will|can) ?not (?:have|belong|be|own|become)|doesn['’]t (?:have|belong|own)|(?:won['’]t|will not|never) (?:be|become|give|get|own|have|take)|can(?:['’]t|not| not) be bought|(?:not |un)acceptable|"
            r"urges? \w+ to stop|(?:tells?|told|asks?) \w+ to stop|"
-           r"not now and not forever|must be respected|respect (?:our|its|danish|greenland\w*)|hands off|nobody owns|go home|turn(?:s|ed)? (?:their|its|his) backs?|demonstrat\w* against|boo(?:s|ed)?|snub\w*|denounc\w*|slam\w*|stop the threats?|no more|red line|"
+           r"belongs? to (?:its|the|greenland'?s?) (?:own )?(?:people|inhabitants)|belongs? to (?:greenlanders|itself|us greenlanders)|(?:is )?for greenlanders|tilh[øo]rer (?:gr[øo]nl[æa]nderne|det gr[øo]nlandske folk)|"
+           r"no,? thank(?:s| you)|(?:says?|say) no\b(?! (?:to )?(?:plans?|decision|deal))|not now and not forever|must be respected|respect (?:our|its|danish|greenland\w*)|hands off|nobody owns|go home|turn(?:s|ed)? (?:their|its|his) backs?|demonstrat\w* against|boo(?:s|ed)?|snub\w*|denounc\w*|slam\w*|stop the threats?|no more|red line|"
            r"(?:stand|stands|united|unite) (?:\w+ )?against|stop (?:the |u\.?s\.? |his )?(?:\w+ ){0,3}threats?|oppos(?:e|es|ed)|"
            r"afvis\w*|modangreb|ikke til salg|vil aldrig|vil ikke|aldrig eje|h[øo]rer op|v[æe]lger danmark|tilh[øo]rer ikke|protesterer|siger nej|ejer os ikke|stop truslerne|"
            r"pigilinngis\w*|piginngil\w*|tuniniagaanngil\w*|akuerinngil\w*|sikuinnaanngil\w*)")
@@ -110,6 +114,12 @@ FORCE_THREAT = _rx(
     r"\b(?:threat\w*|vows?|warns?|orders?|says?|tells?|insists?|suggests?|doubles? down|pledges?|wants?|will|plans?|prepar\w*|weigh\w*|consider\w*|discuss\w*|mull\w*|"
     r"(?:won['’]t|will not|wouldn['’]t|would not|refuses? to|does(?: not|n['’]t)|declines? to|not) rul(?:e|ing) out|(?:isn['’]t|is not|not) off the table|"
     r"truer|vil|udelukker ikke|afviser ikke)\b")
+# "Takeover" and "annex" alone are a claim. With a threat, or with troops, they are a threat of seizure.
+SOFT_TAKE = _rx(r"\b(?:takeover|take over|annex\w*|overtage\w*|annekter\w*)\b")
+HARD_TAKE = _rx(r"\b(?:militar\w*|milit[æe]r\w*|by force|use(?: of)? force|force|invad\w*|invasion|seiz\w*|one way or|hard way|easy way|threat\w*|vows?|truer|med magt)\b")
+# "Troops arrive as Trump eyes a takeover": the story is the troops.
+ASIDE = _rx(r"\b(?:as|over|amid|after) (?:%s|us|u\.s\.)(?:'s)?\b(?! (?:press|push))" % _US_WORDS)
+OLD_THREAT = _rx(r"\bafter (?:\w+'?s? ){1,3}threats?\b")
 NOT_RULED_OUT = _rx(r"\b(?:won['’]t|will not|wouldn['’]t|would not|refus\w* to|does(?: not|n['’]t)|declin\w* to|not) rul(?:e|ing) out\b|\b(?:isn['’]t|is not|not) off the table\b|\budelukker ikke\b|\bafviser ikke\b")
 FORCE_OFF = _rx(
     r"\b(?:rul(?:es|ed|ing) out|down ?plays?|(?<!not )(?<!n't )off the table|won['’]t use|will not use|not use force|no (?:plans?|intention)|drop(?:s|ped)|back(?:s|ed)? (?:off|down)|walks? back|"
@@ -117,14 +127,16 @@ FORCE_OFF = _rx(
 _PAST = _rx(r"\b(?:feared|had (?:planned|prepared|feared)|prepared for|contingency|abduct\w*|kidnap\w*|anniversary|a year (?:ago|after)|year in review|"
             r"in review|most-read|most read|that defined|of 2026|in 2026|headaches|looking back|timeline|explained|explainer|what (?:is|to know)|"
             r"overblik|tilbageblik|in january|i januar|prediction market|odds|poll(?:s|ing)?|movie|film|book|trailer|satire|podcast)\b")
+# "Vance to visit Pituffik in January" is still ahead, so a month in it is no look back.
+_AHEAD = _rx(r"\b(?:to|will|plans? to|set to|due to|skal|vil) (?:soon )?(?:visit|travel|fly|arrive|land|send|deploy|open|build|expand|move|bes[øo]ge|sende|[åa]bne)\b")
 _ASKS = _rx(r"\?\s*$|^\s*(?:could|would|will|can|should|might|why|how|what|who|kan|vil|hvorfor|hvordan|hvad)\b")
 BUY = _rx(r"\b(?:buy(?:ing)?|purchas\w*|acquir\w*|acquisition|k[øo]be|offer for|offers? (?:to|for)|price for)\b")
 BUY_ACTOR = _rx(r"\b%s\b.{0,60}\b(?:buy|buying|purchas\w*|acquir\w*|offer\w*|k[øo]be|pay|paying|payments?|cash)\b.{0,60}\b%s\b" % (_US_WORDS, _GL))
-TRADE = _rx(r"\b(?:tariffs?|sanctions?|import tax|trade war|told(?:satser|en|krig)?|straftold|sanktioner)\b")
+TRADE = _rx(r"\b(?:tariffs?|sanctions?|import tax|trade war|told(?:satser|en|krig)|told p[åa]|straftold|sanktioner)\b")
 TRADE_OFF = _rx(r"\b(?:drop(?:s|ped)?|cancel\w*|lift(?:s|ed)?|scrap\w*|suspend\w*|back(?:s|ed)? (?:off|down)|rul(?:es|ed) out|walks? back|ends?|avoid\w*)\b")
 
 _MOVE = (r"(?:bases?|troops|soldiers|forces|marines|fighter jets?|f-?35s?|warships?|icebreakers?|radars?|military (?:presence|build-?up)|missile (?:defen[cs]e|shield)|golden dome|"
-         r"consulate|envoy|delegation|visits?|visited|arriv\w*|deploy\w*|inspect\w*|ambassador|lands? in|base\w*|soldater|bes[øo]g\w*|konsulat\w*|udsending)")
+         r"consulate|hospital (?:ship|boat)|medical mission|(?:names?|appoints?|sends?|new) (?:\w+ ){0,3}envoy|envoy (?:to|visits?|lands?|meets?|headed|heads)|delegation|visits?|visited|arriv\w*|deploy\w*|inspect\w*|ambassador|lands? in|base\w*|soldater|bes[øo]g\w*|konsulat\w*|udsending)")
 # The US must come before the move: "European troops arrive as US-Denmark talks fail" is Europe's step.
 US_MOVE = _rx(r"(?:\b%s|(?<![a-z])(?:us|u\.s\.a?\.?|usa))(?:['’]s)?[\s-].{0,60}?\b(?:%s|footprint)\b" % (_US_WORDS, _MOVE))
 DEFENSE_ACTOR = _rx(r"\b(?:%s|%s|%s|forsvar\w*|arktisk kommando|joint arctic command|arctic sentry|rangers?|sirius)\b" % (_CPH, _ALLIES, _NUUK))
@@ -136,7 +148,7 @@ DEFENSE_THING = _rx(
     r"arctic (?:command|sentry|endurance|preparedness)|forsvar\w*|enhed\w*|fregat\w*|soldater|milit[æe]r\w*|forst[æe]rkning\w*|[øo]velse\w*|unit)\b")
 INDEPENDENCE = _rx(r"\b(?:independen(?:ce|t)|referendum|secession|break(?:s|ing)? (?:away|with denmark)|selvst[æe]ndighed\w*|uafh[æe]ngig\w*|l[øo]srivelse|folkeafstemning|"
                    r"naleraq|namminersulivi\w*|namminiilivi\w*)\b")
-MINERALS = _rx(r"\b(?:rare[- ]earths?|minerals?|mines?|mining|miners?|uranium|zinc|graphite|gold|kvanefjeld|kuannersuit|tanbreez|critical metals|r[åa]stof\w*|"
+MINERALS = _rx(r"\b(?:rare[- ]earths?|minerals?|(?<!is )(?<!is now )mines?|mining|miners?|uranium|zinc|graphite|gold|kvanefjeld|kuannersuit|tanbreez|critical metals|r[åa]stof\w*|"
                r"sj[æe]ldne jordarter|minedrift|oil and gas|oil exploration|drilling)\b")
 RUSSIA = _rx(r"\b(?:russian?s?|kremlin|putin\w*|moscow|peskov|lavrov|medvedev|zakharova|rusland\w*|russisk\w*|moskva|northern fleet|nordfl[åa]den)\b")
 CHINA = _rx(r"\b(?:china\w*|chinese|beijing|xi jinping|kina\w*|kinesisk\w*)\b")
@@ -158,14 +170,17 @@ def read_headline(head):
     out = set()
     if not plain:
         return out
+    plain = re.sub(r"(?<!\w)'|'(?!\w)", '', plain)      # US 'controls' Greenland
+    # "Trump says he will control Greenland. Is he right?" is a report with a question after it.
+    plain = re.sub(r"([.:!])\s+[^.:?!]{2,40}\?\s*$", r"\1", plain)
     gl, us, cuba = bool(GREENLAND.search(plain)), _named_us(plain), bool(CUBA.search(plain))
     if cuba and DANES_ON_CUBA.search(plain):
         out.add('cuba_link')
     if not gl or _HOME_NEWS.search(plain):
         return out
-    past, asks = bool(_PAST.search(plain)), bool(_ASKS.search(plain))
+    past, asks = bool(_PAST.search(plain)) and not _AHEAD.search(plain), bool(_ASKS.search(plain))
     rejects = bool((us or OWN_any(plain)) and (SUBJECT_REJECTS.search(plain) or REJECTION_DRAWN.search(plain)) or SOVEREIGNTY.search(plain)
-                   or _rx(r"\bnot for sale\b|\bikke til salg\b").search(plain))
+                   or _rx(r"\bnot for sale\b|\bikke til salg\b|\bbelongs? to (?:greenlanders|itself|(?:its|the|greenland'?s?) (?:own )?people)|\btilh[øo]rer (?:gr[øo]nl[æa]nderne|det gr[øo]nlandske folk)").search(plain))
     if us and FORCE.search(plain) and WARNS_US.search(plain):
         rejects = True
     if rejects:
@@ -180,7 +195,10 @@ def read_headline(head):
         if BUY_ACTOR.search(plain) and not NOT_RULED_OUT.search(plain) and not _rx(r"\b(?:drop(?:s|ped)|rul(?:es|ed) out|no plans?|won't)\b").search(plain) \
                 and (FORCE_OFF.search(plain) or not _rx(r"\b(?:military|by force|invad\w*|seiz\w*)\b").search(plain)):
             out.add('us_offer')
-        elif FORCE.search(plain) and FORCE_THREAT.search(plain) and (NOT_RULED_OUT.search(plain) or not FORCE_OFF.search(plain)) and not TRADE.search(plain) \
+        elif SOFT_TAKE.search(plain) and not HARD_TAKE.search(plain) and not NOT_RULED_OUT.search(plain):
+            if CLAIMANT.search(plain) and not ASIDE.search(plain) and not FORCE_OFF.search(plain) and not OTHER_TELLS.search(plain):
+                out.add('us_claim')
+        elif not OLD_THREAT.search(plain) and FORCE.search(plain) and FORCE_THREAT.search(plain) and (NOT_RULED_OUT.search(plain) or not FORCE_OFF.search(plain)) and not TRADE.search(plain) \
                 and 'us_claim' not in out:
             out.add('us_force')
     if us and TRADE.search(plain) and not TRADE_OFF.search(plain) and not past and not asks:
@@ -385,11 +403,16 @@ def _line(result, i):
 _LOUD = _rx(r"\*\*|\b(?:mad|insane|clueless\w*|rambling|slurs?|meltdown|unhinged|emperor|idiot\w*|dementia)\b|!")
 
 
+_HOME_VOICE = _rx(r"^\W*(?:%s|%s)\b" % (_CPH, _NUUK))
+
+
 def _best(row_id, stories):
     """The story that explains a line best: it says the thing itself, from a news
     outlet, in calm words; then the newest."""
     def key(s):
         t = s['title']
+        if row_id == 'cuba_link':          # the words of Denmark or Greenland come before a US headline
+            return (s['_social'], bool(_LOUD.search(t)), not _HOME_VOICE.search(t), -(s['_t'].timestamp() if s['_t'] else 0))
         direct = {'us_claim': bool(_SAYS_IT.search(t)),
                   'pushback': bool(OWN_any(t) or SOVEREIGNTY.search(t) or re.search(r'not for sale|ikke til salg|not belong', t, re.I))}.get(row_id, True)
         return (s['_social'], bool(_LOUD.search(t)), not direct, -(s['_t'].timestamp() if s['_t'] else 0))
@@ -442,7 +465,7 @@ def _words(result):
         body.append('The 2026 defense pact gives the US room for bases. It does not give the US ownership, and Danish sovereignty stays.')
     if not lit(force) and not lit(trade):
         body.append('No threat of force or tariffs is confirmed by two outlets this week. That is the difference from January 2026, when the US made both threats and then dropped them.')
-    if lit(cuba):
+    if lit(cuba) and _HOME_VOICE.search(cuba['items'][0]['title']):
         body.append('After the US strike on Cuba, leaders and outlets in Denmark and Greenland spoke out: %s.' % _quote(cuba))
     if lit(defense):
         body.append('Denmark and its allies are adding defenses: %s.' % _quote(defense))
