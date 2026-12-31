@@ -333,9 +333,16 @@ def main():
     check('an act on one outlet is not L4', lv(acts[0]) < 4, True)
     for head in ('Danish PM warns NATO ends if US seizes Greenland', 'Trump threatens to seize Greenland', 'What happens if the US invades Greenland?',
                  'Trump says tariffs over Greenland will take effect Feb. 1', 'Denmark rules out Article 4 over Greenland for now',
-                 'Trump claims US seized control of Greenland talks', 'US takes over Greenland weather station under pact'):
+                 'Trump claims US seized control of Greenland talks', 'US takes over Greenland weather station under pact',
+                 'US occupied Greenland in 1941', 'US Marines enter Nuuk for joint drill', 'Trump tariffs on EU begin, Greenland exporters worry',
+                 'American troops land in Nuuk for exercise with Danish forces in Greenland', 'US soldiers enter Nuuk airport for Arctic training in Greenland',
+                 'US forces occupied Greenland during World War II', 'US tariffs on China take effect as Greenland talks go on',
+                 'EU tariffs on US goods begin, Greenland exempt', 'US Marines land at Nuuk airport in Greenland at Denmark\'s invitation',
+                 'Sanctions on Russia in force, Greenland fish trade shifts', 'Denmark calls for NATO talks on Greenland drills'):
         check('headline not an act: ' + head, G.is_act(head), False)
-    for head in ('US tariffs over Greenland take effect', 'Denmark invokes Article 4 over Greenland', 'US annexes Greenland', 'American forces occupy Nuuk in Greenland'):
+    for head in ('US tariffs over Greenland take effect', 'US tariffs on Denmark over Greenland take effect', 'US tariffs on eight allies for opposing Greenland takeover begin',
+                 'Greenland tariffs kick in for eight European allies', 'US troops seize Nuuk airport in Greenland without consent', 'US seizes Greenland airport days after Vance visit',
+                 'US annexes Greenland, tears up agreement', 'US invades Greenland overnight', 'Denmark invokes Article 4 over Greenland', 'US annexes Greenland', 'American forces occupy Nuuk in Greenland'):
         check('headline an act: ' + head, G.is_act(head), True)
 
     # Two stories must not add up to a rumor that neither of them reports.

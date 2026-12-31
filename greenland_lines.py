@@ -498,18 +498,26 @@ def attach(result, articles, now=None):
 #       effect, or Denmark calls in NATO under Article 4 or 5
 # One statement counts once. A headline about what would happen is not an act.
 ACT = [_rx(p) for p in (
-    r"\b(?:us|u\.s\.|usa|american|trump)\b.{0,30}\b(?:seizes?|seized|annexes|annexed|occup(?:y|ies|ied)|captures?|captured|invades?|invaded|takes over|took over) (?:control (?:of|over) )?(?:the )?(?:capital of |parts? of |all of )?%s(?:'s)?(?: (?:airport|port|capital|parliament|government|island))?(?=\s*(?:$|[,.;:-]|as\b|after\b|in\b|amid\b|despite\b|and\b|with\b|from\b|by\b))" % _GL,
+    r"\b(?:us|u\.s\.|usa|american|trump)\b.{0,30}\b(?:seizes?|seized|annexes|annexed|occup(?:y|ies|ied)|captures?|captured|invades?|invaded|takes over|took over) (?:control (?:of|over) )?(?:the )?(?:capital of |parts? of |all of )?%s(?:'s)?(?: (?:airport|port|capital|parliament|government|island))?(?=\s*(?:$|[,.;:-]|as\b|after\b|in\b|amid\b|despite\b|and\b|with\b|from\b|by\b|days\b|hours\b|weeks\b|overnight\b|today\b|tonight\b|early\b|late\b|while\b|without\b|on\b|at\b|to\b))" % _GL,
     r"\b(?:us|u\.s\.|american) (?:troops|forces|marines|soldiers)\b.{0,20}\b(?:storm|seize|occupy|enter|land (?:in|on)|landed (?:in|on)|take|took)\b.{0,30}\b(?:nuuk|capital|airport|parliament|without (?:consent|permission|approval))\b",
-    r"\b(?:tariffs?|sanctions?)\b.{0,60}\b(?:takes? effect|took effect|in force|in effect|kicks? in|kicked in|begins?|began)\b",
+    # A tariff counts only when it is over Greenland: "Trump tariffs on EU begin, Greenland exporters worry" is trade news.
+    r"\b(?:tariffs?|sanctions?)\b(?=.{0,80}\b(?:over|about|for (?:opposing|backing|blocking|defending|supporting)|because of|linked to|tied to)\b.{0,40}\b%s\b|(?<=greenland tariffs)|(?<=greenland sanctions)).{0,90}\b(?:takes? effect|took effect|in force|in effect|kicks? in|kicked in|begins?|began)\b" % _GL,
     r"\b(?:denmark|danish|copenhagen|danmark)\b.{0,30}\b(?:invokes?|invoked|triggers?|triggered|calls? for|requests?)\b.{0,30}\barticle (?:4|5|four|five)\b")]
 NOT_YET = _rx(r"\b(?:if|would|could|may|might|should|will|to|threat\w*|fears?|warns?|plans?|plot\w*|option\w*|says? it|wants?|predicts?|vows?|unless|before|avoid\w*|not|never|no|hvis|vil)\b")
+
+
+# History, an agreed drill or a visit under the pact is not an act against Greenland.
+NOT_NOW = _rx(r"\b(?:1[5-9]\d\d|20[01]\d|202[0-5]|world war|wwii|ww2|cold war|histor\w*|anniversary|drills?|exercises?|training|simulat\w*|war ?games?|film|movie|novel|satire)\b")
+AGREED = _rx(r"\b(?:joint|jointly|visit\w*|tour\w*|port call|parade|ceremony|agreed|agreement|under (?:the |a )?(?:\d{4} )?(?:\w+ )?(?:pact|deal|treaty)|invited?|invitation|"
+             r"at (?:denmark|nuuk|copenhagen|greenland)'?s? (?:request|invitation)|alongside|together with|rescue\w*|with (?:danish|greenlandic|allied|nato)|welcom\w*)\b")
+TAKEN = _rx(r"\b(?:seiz\w*|annex\w*|invad\w*|captur\w*|storm\w*|tariffs?|sanctions?|article (?:4|5|four|five))\b")
 
 
 def is_act(head):
     """True when a headline says that the US has acted against Greenland or Denmark."""
     head = re.sub(r"[\u2018\u2019]", "'", str(head or ''))
     m = GREENLAND.search(head) and next((x for x in (rx.search(head) for rx in ACT) if x), None)
-    return bool(m) and not (_PAST.search(head) or _ASKS.search(head) or NOT_YET.search(head[:m.end()]))
+    return bool(m) and not (_PAST.search(head) or NOT_NOW.search(head) or (AGREED.search(head) and not TAKEN.search(head)) or _ASKS.search(head) or NOT_YET.search(head[:m.end()]))
 
 
 def acts(articles, now=None):
