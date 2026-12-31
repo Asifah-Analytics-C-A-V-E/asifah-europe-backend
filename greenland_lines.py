@@ -1,6 +1,6 @@
 """
 greenland_lines.py -- Asifah Analytics -- Europe backend
-v1.0.0 -- 31 December 2026
+v1.1.0 -- 31 December 2026
 
 WHO SAID WHAT ABOUT GREENLAND THIS WEEK, IN LINES A GENERAL READER CAN FOLLOW.
 
@@ -25,8 +25,8 @@ WHAT IT DOES
   a claim within STATEMENT_GAP_HOURS of each other are one statement.
 
 WHAT IT NEVER DOES
-  It moves no level and no score. It adds result['statement_lines'] and the plain
-  text at the top of the page. It makes no fetch, no Redis call and costs nothing.
+  Words never lift Greenland above L3 (see "The level rule" at the end).
+  It makes no fetch, no Redis call and costs nothing.
   It fails quietly: a problem here must never stop a scan.
 
 COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
@@ -37,13 +37,13 @@ from datetime import datetime, timedelta, timezone
 
 import evidence_rules as _ER
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'   # the level rule
 
 WINDOW_DAYS = 7
 STATEMENT_GAP_HOURS = 48
 SHOWN = 3
 _US_EAST = timedelta(hours=5)   # a claim made in the US evening is dated by the US day, not the UTC one
-_SOCIAL = {'x', 'facebook', 'instagram', 'truth social', 'reddit', 'bluesky', 'youtube', 'tiktok', 'threads'}
+_SOCIAL = {'x', 'facebook', 'instagram', 'truthsocial', 'reddit', 'bluesky', 'youtube', 'tiktok', 'threads'}
 
 
 def _rx(p):
@@ -152,11 +152,22 @@ MINERALS = _rx(r"\b(?:rare[- ]earths?|minerals?|(?<!is )(?<!is now )mines?|minin
                r"sj[æe]ldne jordarter|minedrift|oil and gas|oil exploration|drilling)\b")
 RUSSIA = _rx(r"\b(?:russian?s?|kremlin|putin\w*|moscow|peskov|lavrov|medvedev|zakharova|rusland\w*|russisk\w*|moskva|northern fleet|nordfl[åa]den)\b")
 CHINA = _rx(r"\b(?:china\w*|chinese|beijing|xi jinping|kina\w*|kinesisk\w*)\b")
+# "Greenland Mines urges buyers to lock in non-Chinese supply" is a company's sales pitch, not Beijing's words.
+_CN = r"(?:china(?:'s)?|chinese|beijing(?:'s)?|xi jinping|kina|kinesisk\w*)"
+CHINA_ACTS = _rx(r"(?:^\W*%s\b(?!-)|(?<!non-)\b%s\b(?: \w+){0,4}? (?:says?|said|warns?|urges?|calls?|accuses?|rejects?|denies|slams?|condemns?|responds?|tells?|wants?|seeks?|eyes|bids?|invests?|buys?|offers?|signs?|sends?|plans?|siger|advarer)\b)" % (_CN, _CN))
 DANES_ON_CUBA = _rx(r"\b(?:%s|%s)\b" % (_CPH, r"greenland\w*|naalakkersuisut|nuuk|egede|gr[øo]nl[aæ]nd\w*"))
 _HOME_NEWS = _rx(r"\b(?:cop|police|football|handball|weather|storm|recipe|cruise|tourism|eclipse|shares|stocks?|snapchat)\b")
 
 
 _US_FIRST = _rx(r"\W*(?:%s)\b" % _US_WORDS)
+
+
+def _paper(outlet):
+    """One paper, one count: "crooksandliars.com:443" and "Crooks and Liars" are the same outlet."""
+    o = re.sub(r':\d+$', '', str(outlet or '').lower().strip())
+    o = re.sub(r'^(?:www|m|amp)\.', '', o)
+    o = re.sub(r'\.(?:co|com|org|net)\.[a-z]{2}$|\.[a-z]{2,4}$', '', o) if ' ' not in o else re.sub(r'\.com\b', '', o)
+    return re.sub(r'^the(?=[a-z0-9])|[^a-z0-9\u00c0-\uffff]+', '', re.sub(r'^the ', '', o))
 
 
 def _named_us(head):
@@ -213,7 +224,7 @@ def read_headline(head):
         out.add('minerals')
     if RUSSIA.search(plain) and not past and not asks:
         out.add('russia')
-    if CHINA.search(plain) and not past and not asks:
+    if CHINA.search(plain) and CHINA_ACTS.search(plain) and not past and not asks:
         out.add('china')
     return out
 
@@ -360,7 +371,7 @@ def read(articles, now=None):
         t = _when(a)
         if not head or (t and (t < now - timedelta(days=WINDOW_DAYS + 1) or t > now + timedelta(days=1))):
             continue
-        outlet = str(_ER.outlet_of(a) or '')
+        outlet = _paper(_ER.outlet_of(a))
         shown = str(a.get('source') or outlet)
         if ' - ' in str(a.get('title') or ''):
             shown = str(a['title']).rsplit(' - ', 1)[1].strip()
@@ -370,7 +381,7 @@ def read(articles, now=None):
         seen.add(key)
         for i in read_headline(head):
             rows[i].append({'title': head[:220], 'outlet': shown, 'url': a.get('url') or '', 'published': t.isoformat() if t else '',
-                            '_t': t, '_o': outlet, '_social': outlet.lower() in _SOCIAL})
+                            '_t': t, '_o': outlet, '_social': outlet in _SOCIAL})
     out = []
     for i, label, what, means in LINES:
         st = rows[i]
@@ -379,10 +390,10 @@ def read(articles, now=None):
         best = _best(i, st)
         row = {'id': i, 'label': label, 'what': what, 'state': state, 'outlets': len(outlets), 'stories': len(st),
                'means': [{'who': k, 'text': v} for k, v in means.items()],
-               'items': [{k: v for k, v in s.items() if not k.startswith('_')} for s in best[:SHOWN]]}
+               'all': st, 'items': [{k: v for k, v in s.items() if not k.startswith('_')} for s in best[:SHOWN]]}
         if i == 'us_claim':
             said = [g for g in _statements([s for s in st if _SAYS_IT.search(s['title'])]) if len({s['_o'] for s in g}) >= 2]
-            row['statements'] = [{'first_reported': g[0]['published'], 'day': _day(g[0]['_t'] - _US_EAST), 'outlets': len({s['_o'] for s in g})} for g in said]
+            row['statements'] = [{'first_reported': g[0]['published'], 'last_reported': g[-1]['published'], 'day': _day(g[0]['_t'] - _US_EAST), 'outlets': len({s['_o'] for s in g})} for g in said]
         out.append(row)
     order = {'lit': 0, 'watch': 1, 'quiet': 2}
     rank = {i: n for n, (i, *_r) in enumerate(LINES)}
@@ -400,7 +411,7 @@ def _line(result, i):
 
 
 # A headline that insults, or that a reader could not repeat at work, is never quoted.
-_LOUD = _rx(r"\*\*|\b(?:mad|insane|clueless\w*|rambling|slurs?|meltdown|unhinged|emperor|idiot\w*|dementia)\b|!")
+_LOUD = _rx(r"\*\*|\b(?:mad|insane|clueless\w*|rambling|slurs?|meltdown|unhinged|emperor|idiot\w*|dementia|boast\w*|brag\w*|crooks)\b|!")
 
 
 _HOME_VOICE = _rx(r"^\W*(?:%s|%s)\b" % (_CPH, _NUUK))
@@ -472,10 +483,180 @@ def _words(result):
     return lead, ' '.join(body)
 
 
-def attach(result, articles, now=None):
-    """Add statement_lines to a scan. Changes no level and no score; never raises."""
+def public(r):
+    """The lines without the working rows."""
+    return {**r, 'lines': [{k: v for k, v in row.items() if k != 'all'} for row in r['lines']]}
+
+
+def attach(result, articles, now=None, claims=None):
+    """Add statement_lines to a scan. The words only: the level rule is apply_levels. Never raises."""
     try:
-        result['statement_lines'] = read(articles, now=now)
+        lines = public(read(articles, now=now))
+        why = standing(claims, _line(lines, 'us_claim')['state'] != 'lit')
+        lines.update({'claim_days': CLAIM_DAYS, 'claims': claims or [], 'standing': why})
+        if why:
+            lines['read'] = why + ' ' + lines['read']
+        result['statement_lines'] = lines
     except Exception as e:
         print('[Greenland lines] skipped: %s' % str(e)[:120])
     return result
+
+
+# ── The level rule (Dec 31 2026) ────────────────────────────────────────
+# Claims count for CLAIM_DAYS, threats and acts for the week of the scan.
+#   L0  no US claim on two outlets in 30 days
+#   L1  one claim in 30 days, or an offer to buy this week
+#   L2  two or more separate claims in 30 days, and Nuuk, Copenhagen or an ally says no in public
+#   L3  a threat of force, seizure or tariffs. Words stop here.
+#   L4  an act on two outlets: US forces take ground, tariffs over Greenland take
+#       effect, or Denmark calls in NATO under Article 4 or 5
+# One statement counts once. A headline about what would happen is not an act.
+ACT = [_rx(p) for p in (
+    r"\b(?:us|u\.s\.|usa|american|trump)\b.{0,30}\b(?:seizes?|seized|annexes|annexed|occup(?:y|ies|ied)|captures?|captured|invades?|invaded|takes over|took over) (?:control (?:of|over) )?(?:the )?(?:capital of |parts? of |all of )?%s(?:'s)?(?: (?:airport|port|capital|parliament|government|island))?(?=\s*(?:$|[,.;:-]|as\b|after\b|in\b|amid\b|despite\b|and\b|with\b|from\b|by\b|days\b|hours\b|weeks\b|overnight\b|today\b|tonight\b|early\b|late\b|while\b|without\b|on\b|at\b|to\b))" % _GL,
+    r"\b(?:us|u\.s\.|american) (?:troops|forces|marines|soldiers)\b.{0,20}\b(?:storm|seize|occupy|enter|land (?:in|on)|landed (?:in|on)|take|took)\b.{0,30}\b(?:nuuk|capital|airport|parliament|without (?:consent|permission|approval))\b",
+    # A tariff counts only when it is over Greenland: "Trump tariffs on EU begin, Greenland exporters worry" is trade news.
+    r"\b(?:tariffs?|sanctions?)\b(?=.{0,80}\b(?:over|about|for (?:opposing|backing|blocking|defending|supporting)|because of|linked to|tied to)\b.{0,40}\b%s\b|(?<=greenland tariffs)|(?<=greenland sanctions)).{0,90}\b(?:takes? effect|took effect|in force|in effect|kicks? in|kicked in|begins?|began)\b" % _GL,
+    r"\b(?:denmark|danish|copenhagen|danmark)\b.{0,30}\b(?:invokes?|invoked|triggers?|triggered|calls? for|requests?)\b.{0,30}\barticle (?:4|5|four|five)\b")]
+NOT_YET = _rx(r"\b(?:if|would|could|may|might|should|will|to|threat\w*|fears?|warns?|plans?|plot\w*|option\w*|says? it|wants?|predicts?|vows?|unless|before|avoid\w*|not|never|no|hvis|vil)\b")
+
+
+# History, an agreed drill or a visit under the pact is not an act against Greenland.
+NOT_NOW = _rx(r"\b(?:1[5-9]\d\d|20[01]\d|202[0-5]|world war|wwii|ww2|cold war|histor\w*|anniversary|drills?|exercises?|training|simulat\w*|war ?games?|film|movie|novel|satire)\b")
+AGREED = _rx(r"\b(?:joint|jointly|visit\w*|tour\w*|port call|parade|ceremony|agreed|agreement|under (?:the |a )?(?:\d{4} )?(?:\w+ )?(?:pact|deal|treaty)|invited?|invitation|"
+             r"at (?:denmark|nuuk|copenhagen|greenland)'?s? (?:request|invitation)|alongside|together with|rescue\w*|with (?:danish|greenlandic|allied|nato)|welcom\w*)\b")
+TAKEN = _rx(r"\b(?:seiz\w*|annex\w*|invad\w*|captur\w*|storm\w*|tariffs?|sanctions?|article (?:4|5|four|five))\b")
+
+
+def is_act(head):
+    """True when a headline says that the US has acted against Greenland or Denmark."""
+    head = re.sub(r"[\u2018\u2019]", "'", str(head or ''))
+    m = GREENLAND.search(head) and next((x for x in (rx.search(head) for rx in ACT) if x), None)
+    return bool(m) and not (_PAST.search(head) or NOT_NOW.search(head) or (AGREED.search(head) and not TAKEN.search(head)) or _ASKS.search(head) or NOT_YET.search(head[:m.end()]))
+
+
+def acts(articles, now=None):
+    """-> {'outlets': [...], 'count': n, 'title': ...} for an act on two outlets this week, or None."""
+    now = now or datetime.now(timezone.utc)
+    outs, first = {}, None
+    for a in articles or []:
+        head, t = _ER.headline_of(a), _when(a)
+        if t and t < now - timedelta(days=WINDOW_DAYS + 1) or not is_act(head):
+            continue
+        o = _paper(_ER.outlet_of(a))
+        if o and o != 'unknown' and o not in _SOCIAL:
+            outs[o], first = head, first or head
+    return {'outlets': sorted(outs), 'count': len(outs), 'title': first} if len(outs) >= 2 else None
+
+
+_NUUK_RX = _rx(r"\b%s\b" % _NUUK)
+_DANE_RX = _rx(r"\b%s\b" % _CPH)
+_RAW = {0: 0, 1: 22, 2: 42, 3: 62, 4: 80}        # a raw score in the middle of each band
+FLOOR = {0: 0, 1: 12, 2: 28, 3: 45, 4: 65}       # the tracker's own composite thresholds
+
+
+def _voices(row, rx):
+    st = [s for s in row.get('all') or [] if rx.search(s['title'])]
+    return len({s['_o'] for s in st if not s['_social'] and s['_o'] not in ('', 'unknown')})
+
+
+CLAIM_DAYS = 30
+CLAIMS_KEY = 'greenland:us_claims'
+# The claims of December 2026, read at the sources on December 31. They start the list,
+# so the count is right from the first scan. Each was answered with a public no.
+FIRST_CLAIMS = [
+    {'first': '2026-12-15T18:00:00+00:00', 'last': '2026-12-16T18:00:00+00:00', 'answered': True, 'outlets': 2,
+     'title': 'Trump Says \u201cWe Have Greenland Now. Forever\u201d', 'outlet': '2paragraphs',
+     'url': 'https://2paragraphs.com/2026/12/trump-says-we-have-greenland-now-forever-greenlands-prime-minister-not-now-and-not-forever/'},
+    {'first': '2026-12-24T23:53:00+00:00', 'last': '2026-12-26T00:00:00+00:00', 'answered': True, 'outlets': 9,
+     'title': 'Trump claims Greenland deal gives US \u2018total control\u2019', 'outlet': 'The Express Tribune',
+     'url': 'https://tribune.com.pk/story/2647369/trump-claims-greenland-deal-gives-us-total-control'},
+    {'first': '2026-12-30T01:36:00+00:00', 'last': '2026-12-31T15:15:00+00:00', 'answered': True, 'outlets': 3,
+     'title': 'Trump repeats false claim that US owns Greenland', 'outlet': 'The Independent', 'url': ''},
+]
+
+
+def remember(result, stored, now=None):
+    """The claims of the last CLAIM_DAYS: the saved list plus this scan's. Pure.
+    A claim within STATEMENT_GAP_HOURS of a saved one is the same claim."""
+    now = now or datetime.now(timezone.utc)
+    gap, kept = timedelta(hours=STATEMENT_GAP_HOURS), []
+    for c in (stored if isinstance(stored, list) else FIRST_CLAIMS):
+        if isinstance(c, dict) and _when({'published': c.get('first')}) and _when({'published': c.get('last')}):
+            kept.append(dict(c))
+    claim, push = _line(result, 'us_claim'), _line(result, 'pushback')
+    answered = push['state'] == 'lit'
+    for s in claim.get('statements') or []:
+        a, b = _when({'published': s['first_reported']}), _when({'published': s.get('last_reported') or s['first_reported']})
+        same = next((c for c in kept if a <= _when({'published': c['last']}) + gap and b >= _when({'published': c['first']}) - gap), None)
+        if same:
+            same.update({'first': min(a, _when({'published': same['first']})).isoformat(), 'last': max(b, _when({'published': same['last']})).isoformat(),
+                         'outlets': max(int(same.get('outlets') or 0), s['outlets']), 'answered': bool(same.get('answered')) or answered})
+        else:
+            best = (_best('us_claim', [x for x in claim.get('all') or [] if x['_t'] and a <= x['_t'] <= b]) or [{}])[0]
+            kept.append({'first': a.isoformat(), 'last': b.isoformat(), 'outlets': s['outlets'], 'answered': answered,
+                         'title': best.get('title') or '', 'outlet': best.get('outlet') or '', 'url': best.get('url') or ''})
+    kept = [c for c in kept if now - timedelta(days=CLAIM_DAYS) <= _when({'published': c['first']}) <= now + timedelta(days=1)]
+    return sorted(kept, key=lambda c: c['first'])
+
+
+def claim_day(c):
+    return _day(_when({'published': c['first']}) - _US_EAST)
+
+
+def standing(claims, week_is_quiet):
+    """The sentence that says why the level stays up when the week itself is quiet."""
+    if not claims or not week_is_quiet:
+        return ''
+    days = _join([claim_day(c) for c in claims])
+    if len(claims) >= 2:
+        return 'The level counts US claims for %d days. The last ones were on %s, and Greenland, Denmark or an ally said no.' % (CLAIM_DAYS, days)
+    return 'The level counts US claims for %d days. The last one was on %s.' % (CLAIM_DAYS, days)
+
+
+def levels(result, act=None, claims=None):
+    """-> {actor: level} for the week, from the lines.
+    US        1 = one claim in 30 days or an offer to buy on two outlets; 2 = two or
+              more separate claims in 30 days that Nuuk, Copenhagen or an ally rejects in public;
+              3 = a threat of force, seizure or tariffs over Greenland
+    Greenland, Denmark   1 = it answers on two outlets; 2 = it answers a US level of 2
+              or more; Denmark also 1 for a defense step"""
+    lit = {r['id'] for r in result['lines'] if r['state'] == 'lit'}
+    claim, push = _line(result, 'us_claim'), _line(result, 'pushback')
+    if claims is None:
+        claims = [{'answered': push['state'] == 'lit'} for _ in claim.get('statements') or []]
+    n, answered = len(claims), push['state'] == 'lit' or any(c.get('answered') for c in claims)
+    us = 4 if act else 3 if lit & {'us_force', 'us_trade'} else 2 if n >= 2 and answered else 1 if n or lit & {'us_claim', 'us_offer'} else 0
+    out = {'us_pressure': us}
+    for actor, rx in (('greenland_inuit', _NUUK_RX), ('denmark_nato', _DANE_RX)):
+        answers = _voices(push, rx) >= 2
+        out[actor] = (2 if us >= 2 else 1) if answers else 0
+    if not out['denmark_nato'] and 'defense' in lit:
+        out['denmark_nato'] = 1
+    return out
+
+
+def apply_levels(actor_scores, result, ladder, act=None, claims=None):
+    """Put the levels on the actor cards. The phrase count stays as phrase_level."""
+    lv = levels(result, act, claims)
+    lit = lambda i: next((r for r in result['lines'] if r['id'] == i and r['state'] == 'lit'), None)
+    push = lit('pushback')
+    story = {'us_pressure': next((_best(r['id'], r['all']) for r in map(lit, ('us_force', 'us_trade', 'us_claim', 'us_offer')) if r), []),
+             'greenland_inuit': _best('pushback', [s for s in (push or {}).get('all') or [] if _NUUK_RX.search(s['title'])]),
+             'denmark_nato': _best('pushback', [s for s in (push or {}).get('all') or [] if _DANE_RX.search(s['title'])]) or _best('defense', (lit('defense') or {}).get('all') or [])}
+    if not story['us_pressure'] and claims:      # a quiet week inside the 30 days: show the claims that hold the level
+        story['us_pressure'] = [{'title': c['title'], 'url': c.get('url') or '', 'published': c['first'], 'outlet': c.get('outlet') or ''}
+                                for c in reversed(claims) if c.get('title')]
+    for actor, level in lv.items():
+        a = actor_scores.get(actor)
+        if not a:
+            continue
+        a['phrase_level'], a['phrase_raw'] = a.get('level', 0), a.get('raw_score', 0)
+        a.update({'level': level, 'raw_score': _RAW[level], 'label': ladder[level]['label'], 'escalation_level': level,
+                  'escalation_label': ladder[level]['label'], 'escalation_color': ladder[level]['color'], 'basis': 'statement lines'})
+        a.update({'description': ladder[level]['description'], 'article_hits': len(story[actor]), 'keyword_hits': len(story[actor]),
+                  'outlet_count': len({_paper(s['outlet']) for s in story[actor]}), 'telegram_hits': 0, 'top_articles': []})
+        if level:
+            a['evidence'] = 'corroborated'      # each lit line stands on two outlets
+            a['top_articles'] = [{'title': s['title'], 'url': s['url'], 'published': s['published'], 'source': s['outlet'],
+                                  'matched_keywords': []} for s in story[actor][:5]]
+    return lv

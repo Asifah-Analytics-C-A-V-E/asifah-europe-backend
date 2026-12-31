@@ -243,6 +243,15 @@ HEADLINES = [
     ('us_offer', "What are the details of Trump's new Greenland 'deal'? And why did he back down from acquiring the whole Arctic island?", 0),
     ('us_trade', "What are the details of Trump's new Greenland 'deal'? And why did he back down from acquiring the whole Arctic island?", 0),
     ('us_trade', 'Trump told Danish leader he wants Greenland, officials say', 0),
+    # The first live scan, Dec 31: a mining firm's press release lit the China line.
+    ('china', 'Greenland Mines Calls on Chipmakers to Back New Rare Earth Supply Amid China Export Concerns', 0),
+    ('china', 'Greenland Mines Urges Chipmakers to Lock In Non-Chinese Rare Earth Supply as GRML Slips', 0),
+    ('china', 'Greenland Mines Urges Chipmakers to Qualify Non-China Rare Earth Sources and Finance New Supply Projects', 0),
+    ('minerals', 'Greenland Mines Urges Chipmakers to Lock In Non-Chinese Rare Earth Supply as GRML Slips', 1),
+    ('china', "China says US shouldn't use other countries as a 'pretext' to pursue its interests in Greenland", 1),
+    ('china', 'Beijing warns US over Greenland bases', 1),
+    ('china', 'Chinese state firm bids for Greenland airport work', 1),
+    ('china', 'Greenland: China rejects US claims about its Arctic plans', 1),
 ]
 
 NOW = datetime(2026, 12, 31, 16, tzinfo=timezone.utc)
@@ -301,6 +310,67 @@ def main():
     mars = G.read([art("Trump says US 'controls' Greenland after Cuba strike", 'A', 30), art('Trump says Greenland is ours after Cuba strike', 'B', 30)], now=NOW)
     check('a US headline is not quoted as the Danish answer on Cuba', 'spoke out' in mars['read'], False)
     check('attach moves no level', {k: scan[k] for k in before}, before)
+
+    # The level rule: words stop at L3, an act is L4.
+    def lv(*rows, act=False):
+        arts = [art(*x) for x in rows]
+        return G.levels(G.read(arts, now=NOW), G.acts(arts, now=NOW))['us_pressure']
+    one = [("Trump: We have total control of Greenland", 'Reuters', 30), ("Trump claims Greenland deal gives US 'total control'", 'BBC', 30)]
+    threat = [("White House discussing 'options' to acquire Greenland, says military use isn't off the table", 'CNN', 30),
+              ("Using military in Greenland 'always an option,' White House says", 'AFP', 30)]
+    tariff = [('Trump says 8 EU countries to be charged 10% tariff for opposing US control of Greenland', 'NPR', 30),
+              ('Trump announces a 10% tariff on 8 European countries for opposing U.S. control of Greenland', 'PBS', 30)]
+    check('L0: home news only', lv(('Greenland opens new airport to lure tourists', 'ORF', 30), ('Naalakkersuisut presents budget', 'KNR', 30)), 0)
+    check('L1: one claim', lv(*one), 1)
+    check('L1: one outlet is not enough', lv(one[0]), 0)
+    check('L2: this week', G.levels(G.read(WEEK, now=NOW)), {'us_pressure': 2, 'greenland_inuit': 2, 'denmark_nato': 0})
+    check('L1: two claims and nobody answers', lv(*[x for x in [("Trump claims US has 'total control' of Greenland under permanent deal", 'Reuters', 25),
+          ("Trump claims Greenland deal gives US 'total control'", 'BBC', 25), *one]]), 1)
+    check('L3: a threat of force', lv(*threat), 3)
+    check('L3: a threat of force and tariffs is still words', lv(*threat, *tariff), 3)
+    acts = [('US troops seize Nuuk airport in Greenland', 'Reuters', 30), ('US seizes Greenland airport as Denmark protests', 'BBC', 30)]
+    check('L4: an act on two outlets', lv(*acts), 4)
+    check('an act on one outlet is not L4', lv(acts[0]) < 4, True)
+    for head in ('Danish PM warns NATO ends if US seizes Greenland', 'Trump threatens to seize Greenland', 'What happens if the US invades Greenland?',
+                 'Trump says tariffs over Greenland will take effect Feb. 1', 'Denmark rules out Article 4 over Greenland for now',
+                 'Trump claims US seized control of Greenland talks', 'US takes over Greenland weather station under pact',
+                 'US occupied Greenland in 1941', 'US Marines enter Nuuk for joint drill', 'Trump tariffs on EU begin, Greenland exporters worry',
+                 'American troops land in Nuuk for exercise with Danish forces in Greenland', 'US soldiers enter Nuuk airport for Arctic training in Greenland',
+                 'US forces occupied Greenland during World War II', 'US tariffs on China take effect as Greenland talks go on',
+                 'EU tariffs on US goods begin, Greenland exempt', 'US Marines land at Nuuk airport in Greenland at Denmark\'s invitation',
+                 'Sanctions on Russia in force, Greenland fish trade shifts', 'Denmark calls for NATO talks on Greenland drills'):
+        check('headline not an act: ' + head, G.is_act(head), False)
+    for head in ('US tariffs over Greenland take effect', 'US tariffs on Denmark over Greenland take effect', 'US tariffs on eight allies for opposing Greenland takeover begin',
+                 'Greenland tariffs kick in for eight European allies', 'US troops seize Nuuk airport in Greenland without consent', 'US seizes Greenland airport days after Vance visit',
+                 'US annexes Greenland, tears up agreement', 'US invades Greenland overnight', 'Denmark invokes Article 4 over Greenland', 'US annexes Greenland', 'American forces occupy Nuuk in Greenland'):
+        check('headline an act: ' + head, G.is_act(head), True)
+
+    # One paper, one count.
+    check('one paper under two names is one outlet', len({G._paper(x) for x in ('crooksandliars.com', 'Crooks and Liars', 'www.crooksandliars.com:443')}), 1)
+    check('The Independent is Independent', G._paper('The Independent'), G._paper('independent.co.uk'))
+    check('two papers stay two', G._paper('Sermitsiaq') != G._paper('KNR'), True)
+    check('a claim in one paper under two names does not count', lv(("Trump Boasts, 'We Got Greenland'", 'crooksandliars.com', 30), ("Trump Boasts, 'We Got Greenland'", 'Crooks and Liars', 30)), 0)
+
+    # Claims count for 30 days.
+    def at(day, month=1, year=2027):
+        return datetime(year, month, day, 16, tzinfo=timezone.utc)
+    saved = G.remember(G.read(WEEK, now=NOW), None, now=NOW)
+    check('the three December claims are remembered', [G.claim_day(c) for c in saved], ['December 15', 'December 24', 'December 29'])
+    check('the same claim is not saved twice', len(G.remember(G.read(WEEK, now=NOW), saved, now=NOW)), 3)
+    quiet = lambda d: G.levels(G.read([], now=d), claims=G.remember(G.read([], now=d), saved, now=d))['us_pressure']
+    check('January 2, no new claim: L2 stays', quiet(at(2)), 2)
+    check('January 22: L2 stays', quiet(at(22)), 2)
+    check('January 25: one claim left, L1', quiet(at(25)), 1)
+    check('January 30: 30 quiet days, L0', quiet(at(30)), 0)
+    new = [art('Trump says Greenland is ours', 'Reuters', 31, 13), art("Trump: We have total control of Greenland", 'BBC', 31, 14)]
+    late = [{**x, 'published': '2027-01-20T13:00:00+00:00'} for x in new]
+    check('a new claim on January 20 is added', len(G.remember(G.read(late, now=at(20)), saved, now=at(20))), 3)
+    check('and L2 lasts past January 25', G.levels(G.read([], now=at(26)), claims=G.remember(G.read(late, now=at(26)), saved, now=at(26)))['us_pressure'], 2)
+    never = [{**c, 'answered': False} for c in saved]
+    check('claims that nobody answers stay at L1', G.levels(G.read([], now=at(2)), claims=never)['us_pressure'], 1)
+    check('a broken saved list is not an error', isinstance(G.remember(G.read([], now=NOW), ['x', {'first': 'bad'}], now=NOW), list), True)
+    held = G.attach({}, [], now=at(5), claims=G.remember(G.read([], now=at(5)), saved, now=at(5)))['statement_lines']
+    check('a quiet week says why the level holds', held['read'].startswith('The level counts US claims for 30 days.'), True)
 
     # Two stories must not add up to a rumor that neither of them reports.
     heads = lambda *t: {'rumint_articles': [art(x, 'Reuters', 30) for x in t]}
