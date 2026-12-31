@@ -932,6 +932,14 @@ def run_greenland_rhetoric_scan(days=5):
     # payload carries the rare-earths pressure read (absence-honest).
     result['commodity_pressure'] = _read_commodity_pressure()
 
+    # Dec 31 2026: who said what this week, line by line (greenland_lines.py). Words
+    # for the page only: no fetch, no level, no score. The interpreter quotes it.
+    try:
+        import greenland_lines
+        greenland_lines.attach(result, articles)
+    except Exception as _gl_err:
+        print(f'[Greenland Rhetoric] statement lines skipped: {str(_gl_err)[:80]}')
+
     # Signal interpretation -- So What, Red Lines, Historical Patterns
     if INTERPRETER_AVAILABLE:
         try:
