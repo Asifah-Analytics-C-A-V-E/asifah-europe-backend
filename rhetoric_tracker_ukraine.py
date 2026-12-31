@@ -1160,6 +1160,85 @@ def _war_is_loud(articles, now=None):
         return True, []
 
 
+# Dec 31 2026: A SHORT TRUCE IN THE NEWS (text only, no level change).
+# The 48-hour New Year truce (from Dec 30, 23:01 Kyiv time) was in this
+# tracker's own articles ("New year ceasefire in Ukraine follows massive
+# Russian strikes", The Times; "Russia violates New Year's ceasefire", Kyiv
+# Independent), but nothing on the page said so, and the regional summary
+# told the ground war as if no truce ran. _war_floor_lift() reads only a
+# truce that is declared or takes effect, unhedged, because that one can
+# start the 7-day quiet clock. This reads any report that a truce is running
+# or was broken, and only adds a line of text. The level rule above is
+# untouched: Ukraine stays at L4 until a truce holds for 7 quiet days.
+_TRUCE_WORD = r'(?:ceasefire|cease-fire|truce)'
+_TRUCE_NOW = re.compile(
+    r"(?:new year'?s?|holiday|christmas|easter|orthodox|\d{2}[- ]hour|energy|temporary)\s+" + _TRUCE_WORD + r'|'
+    + _TRUCE_WORD + r's?\s+(?:begins|began|starts|started|takes effect|took effect|is in effect|in force|holds|holding|ends|ended|expires|expired)|'
+    r'(?:during|amid|despite|under|violat\w*|breach\w*|break\w*|broke|monitor\w*)\s+(?:the\s+|a\s+)?'
+    r"(?:new year'?s?\s+|holiday\s+|christmas\s+|\d{2}[- ]hour\s+)?" + _TRUCE_WORD,
+    re.IGNORECASE)
+_TRUCE_TALK = re.compile(r'\bcould\b|\bmay\b|\bmight\b|\bwould\b|propos|calls? for|\bplan|\bhope|talks on|\boffer|\?',
+                         re.IGNORECASE)
+_TRUCE_BREACH = re.compile(r'violat|breach|\bbreak|\bbroke', re.IGNORECASE)
+_TRUCE_HOURS = 48
+
+
+def _truce_now(articles, now=None):
+    """None, or {'name', 'outlets', 'breach_outlets', 'line', 'russia_line'} when two
+    or more outlets report a truce in this war within 48 hours. Never raises."""
+    try:
+        import banner_gate
+        hits, breach = [], []
+        for a in articles or []:
+            if not isinstance(a, dict) or banner_gate.is_social(a):
+                continue
+            title = ' '.join(str(a.get('title') or '').split())
+            if not (_TRUCE_NOW.search(title) and _WAR_FLOOR_THEATRE.search(title + ' ' + str(a.get('description') or ''))):
+                continue
+            if _TRUCE_TALK.search(title) and not _TRUCE_BREACH.search(title):
+                continue
+            hits.append(a)
+            if _TRUCE_BREACH.search(title):
+                breach.append(a)
+        if not hits:
+            return None
+        sup = banner_gate.support(hits, hours=_TRUCE_HOURS, min_outlets=2, now=now)
+        outlets = [o for o in sup.get('outlets') or [] if o and o != 'unknown']
+        if len(outlets) < 2:
+            return None
+        bsup = banner_gate.support(breach, hours=_TRUCE_HOURS, min_outlets=1, now=now) if breach else {}
+        b_out = [o for o in bsup.get('outlets') or [] if o and o != 'unknown']
+        shown = {}                              # banner_gate gives lower-case names; show the outlet's own
+        for a in hits:
+            src = a.get('source') or a.get('outlet') or ''
+            src = re.sub(r'\s*\((?:EN|ENG|English)\)\s*$', '', str(src.get('name') if isinstance(src, dict) else src).strip())
+            if src:
+                shown.setdefault(src.lower(), src)
+                shown.setdefault(re.sub(r'^the\s+', '', src.lower()), src)
+
+        def _show(o):
+            o = str(o)
+            return shown.get(o) or shown.get(re.sub(r'\s*\((?:en|eng|english)\)\s*$', '', o)) or o.title()
+        outlets = [_show(o) for o in outlets]
+        b_out = [_show(o) for o in b_out]
+        text = ' '.join(str(a.get('title') or '') for a in hits).lower()
+        name = ('New Year' if 'new year' in text else 'Christmas' if 'christmas' in text
+                else 'Easter' if 'easter' in text else '')
+        what = 'a short %s truce' % name if name else 'a short truce'
+        names = ', '.join(outlets[:3])
+        line = '%s outlets report %s this week (%s).' % ('Several' if len(outlets) > 2 else 'Two', what, names)
+        line = line[0].upper() + line[1:]
+        if b_out:
+            line += (' %s reports a breach.' % b_out[0] if len(b_out) == 1 else
+                     ' %s report breaches.' % ' and '.join(b_out[:2]))
+        return {'name': name, 'outlets': outlets[:6], 'breach_outlets': b_out[:6],
+                'line': line + ' Ukraine stays at L4 until a truce holds for 7 quiet days.',
+                'russia_line': line + ' The truce does not change Russia\u2019s level.'}
+    except Exception as e:
+        print(f'[Ukraine Rhetoric] truce line skipped: {str(e)[:80]}')
+        return None
+
+
 def _war_floor_state(articles, now=None):
     """Returns (floor, floor_reason, info) for level_gate.apply(). floor is
     4 (hot war) or 3 (multi-reported truce + 7 quiet days)."""
@@ -1650,6 +1729,9 @@ def run_ukraine_rhetoric_scan(force=False):
         _platform = {k: {'label': v[0]} for k, v in level_gate.PLATFORM_LADDER.items()}
         _floor, _floor_reason, _floor_info = _war_floor_state(articles)
         result['war_floor'] = _floor_info
+        _tn = _truce_now(articles)              # Dec 31 2026: text only (see _truce_now)
+        if _tn and isinstance(result['war_floor'], dict):
+            result['war_floor']['truce_now'] = _tn
         result = level_gate.apply(
             result, 'ukraine', ladder=_platform,
             floor=_floor, floor_reason=_floor_reason, articles=articles)

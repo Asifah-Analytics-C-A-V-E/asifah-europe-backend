@@ -57,7 +57,7 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 import re
 from datetime import datetime, timezone, timedelta
 
-VERSION = '1.1.1'   # Dec 27 2026: two lines of news are about two subjects | 1.1.0: Dec 24 2026: no neighbor-level lifts; threats aimed at a country (rhetoric_pattern) | 1.0.1: a failed scan's scan_health note replaces the reason
+VERSION = '1.1.2'   # Dec 31 2026: a short truce in the news gets its own line (Ukraine, and Russia from it); Russia's war floor says so instead of citing no story | 1.1.1: Dec 27 2026: two lines of news are about two subjects | 1.1.0: Dec 24 2026: no neighbor-level lifts; threats aimed at a country (rhetoric_pattern) | 1.0.1: a failed scan's scan_health note replaces the reason
 
 # The site's ladder (level_gate.PLATFORM_LADDER), in lower case.
 _WORD = {0: 'monitoring', 1: 'rhetoric', 2: 'warning', 3: 'confrontation', 4: 'coercion',
@@ -100,7 +100,18 @@ _CONTEXT_FIELDS = {
                'iraq_threat_level', 'threat_convergence_index'},
 }
 # A standing condition that holds a level up (level_gate floor).
-_FLOORS = {'ukraine': 'Russia\u2019s war on Ukraine keeps it at L4 or higher.'}
+_FLOORS = {'ukraine': 'Russia\u2019s war on Ukraine keeps it at L4 or higher.',
+           # Dec 31 2026: Russia's L4 is the tracker's war-baseline floor on the ground war,
+           # which no single story sets, so the page says that and cites no story.
+           'russia': 'Its war on Ukraine keeps Russia at L4 or higher.'}
+_FLOOR_THREADS = {'russia': {'ground_ops', 'gnd'}}
+
+
+def _truce(theatre, raw):
+    """The short-truce line the Ukraine tracker saved (rhetoric_tracker_ukraine._truce_now), or ''."""
+    wf = raw.get('war_floor') if isinstance(raw.get('war_floor'), dict) else {}
+    tn = wf.get('truce_now') if isinstance(wf.get('truce_now'), dict) else {}
+    return _s(tn.get('russia_line' if theatre == 'russia' else 'line'))
 _PLURAL = {'baltics'}
 
 # ── THREAD TOPICS ──────────────────────────────────────────────────────────
@@ -679,9 +690,11 @@ def _build(theatre, raw, level, name, others, now):
         basis = 'quiet'
     else:
         floor = _int(gate.get('floor'))
-        if theatre in _FLOORS and (floor is None or level <= floor):
+        if theatre in _FLOORS and (floor is None or level <= floor) and (theatre != 'russia' or level >= 4):
             parts.append(_FLOORS[theatre])
             basis = 'floor'
+        if level >= 1 and _truce(theatre, raw):
+            parts.append(_truce(theatre, raw))
         rp = raw.get('rhetoric_pattern') if isinstance(raw.get('rhetoric_pattern'), dict) else {}
         # Dec 27 2026: a leader's exit that set the level is the reason (leader_exit.py).
         fell, fell_too = None, ''
@@ -706,6 +719,9 @@ def _build(theatre, raw, level, name, others, now):
             basis = basis or 'lift'
         else:
             how, picked = _pick(theatre, raw, level, now)
+            if basis == 'floor' and picked and not any(p[1] for p in picked) and \
+                    all(p[2] in _FLOOR_THREADS.get(theatre, ()) for p in picked):
+                picked = []                     # the floor itself is the reason; no story to cite
             if picked:
                 tops = [p[0] for p in picked]
                 tids = [p[2] for p in picked]
@@ -747,6 +763,13 @@ def build_region(entries, now=None):
     """{theatre: (raw, level, name)} -> {theatre: reason}. A lifted country
     names its neighbor's own reason, so neighbors are built first."""
     now = now or datetime.now(timezone.utc)
+    entries = dict(entries)
+    ukr = entries.get('ukraine')
+    rus = entries.get('russia')
+    if ukr and rus and isinstance(ukr[0], dict) and isinstance(rus[0], dict) and not _truce('russia', rus[0]):
+        wf = ukr[0].get('war_floor') if isinstance(ukr[0].get('war_floor'), dict) else {}
+        if isinstance(wf.get('truce_now'), dict):    # Russia's page names the truce the Ukraine scan found
+            entries['russia'] = (dict(rus[0], war_floor={'truce_now': wf['truce_now']}),) + tuple(rus[1:])
     first = {t: build(t, *e, now=now) for t, e in entries.items()}
     out = {}
     for t, e in entries.items():
