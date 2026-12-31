@@ -345,6 +345,12 @@ def main():
                  'US annexes Greenland, tears up agreement', 'US invades Greenland overnight', 'Denmark invokes Article 4 over Greenland', 'US annexes Greenland', 'American forces occupy Nuuk in Greenland'):
         check('headline an act: ' + head, G.is_act(head), True)
 
+    # One paper, one count.
+    check('one paper under two names is one outlet', len({G._paper(x) for x in ('crooksandliars.com', 'Crooks and Liars', 'www.crooksandliars.com:443')}), 1)
+    check('The Independent is Independent', G._paper('The Independent'), G._paper('independent.co.uk'))
+    check('two papers stay two', G._paper('Sermitsiaq') != G._paper('KNR'), True)
+    check('a claim in one paper under two names does not count', lv(("Trump Boasts, 'We Got Greenland'", 'crooksandliars.com', 30), ("Trump Boasts, 'We Got Greenland'", 'Crooks and Liars', 30)), 0)
+
     # Claims count for 30 days.
     def at(day, month=1, year=2027):
         return datetime(year, month, day, 16, tzinfo=timezone.utc)

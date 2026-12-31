@@ -43,7 +43,7 @@ WINDOW_DAYS = 7
 STATEMENT_GAP_HOURS = 48
 SHOWN = 3
 _US_EAST = timedelta(hours=5)   # a claim made in the US evening is dated by the US day, not the UTC one
-_SOCIAL = {'x', 'facebook', 'instagram', 'truth social', 'reddit', 'bluesky', 'youtube', 'tiktok', 'threads'}
+_SOCIAL = {'x', 'facebook', 'instagram', 'truthsocial', 'reddit', 'bluesky', 'youtube', 'tiktok', 'threads'}
 
 
 def _rx(p):
@@ -160,6 +160,14 @@ _HOME_NEWS = _rx(r"\b(?:cop|police|football|handball|weather|storm|recipe|cruise
 
 
 _US_FIRST = _rx(r"\W*(?:%s)\b" % _US_WORDS)
+
+
+def _paper(outlet):
+    """One paper, one count: "crooksandliars.com:443" and "Crooks and Liars" are the same outlet."""
+    o = re.sub(r':\d+$', '', str(outlet or '').lower().strip())
+    o = re.sub(r'^(?:www|m|amp)\.', '', o)
+    o = re.sub(r'\.(?:co|com|org|net)\.[a-z]{2}$|\.[a-z]{2,4}$', '', o) if ' ' not in o else re.sub(r'\.com\b', '', o)
+    return re.sub(r'^the(?=[a-z0-9])|[^a-z0-9\u00c0-\uffff]+', '', re.sub(r'^the ', '', o))
 
 
 def _named_us(head):
@@ -363,7 +371,7 @@ def read(articles, now=None):
         t = _when(a)
         if not head or (t and (t < now - timedelta(days=WINDOW_DAYS + 1) or t > now + timedelta(days=1))):
             continue
-        outlet = str(_ER.outlet_of(a) or '')
+        outlet = _paper(_ER.outlet_of(a))
         shown = str(a.get('source') or outlet)
         if ' - ' in str(a.get('title') or ''):
             shown = str(a['title']).rsplit(' - ', 1)[1].strip()
@@ -373,7 +381,7 @@ def read(articles, now=None):
         seen.add(key)
         for i in read_headline(head):
             rows[i].append({'title': head[:220], 'outlet': shown, 'url': a.get('url') or '', 'published': t.isoformat() if t else '',
-                            '_t': t, '_o': outlet, '_social': outlet.lower() in _SOCIAL})
+                            '_t': t, '_o': outlet, '_social': outlet in _SOCIAL})
     out = []
     for i, label, what, means in LINES:
         st = rows[i]
@@ -534,8 +542,8 @@ def acts(articles, now=None):
         head, t = _ER.headline_of(a), _when(a)
         if t and t < now - timedelta(days=WINDOW_DAYS + 1) or not is_act(head):
             continue
-        o = str(_ER.outlet_of(a) or '')
-        if o and o != 'unknown' and o.lower() not in _SOCIAL:
+        o = _paper(_ER.outlet_of(a))
+        if o and o != 'unknown' and o not in _SOCIAL:
             outs[o], first = head, first or head
     return {'outlets': sorted(outs), 'count': len(outs), 'title': first} if len(outs) >= 2 else None
 
@@ -646,7 +654,7 @@ def apply_levels(actor_scores, result, ladder, act=None, claims=None):
         a.update({'level': level, 'raw_score': _RAW[level], 'label': ladder[level]['label'], 'escalation_level': level,
                   'escalation_label': ladder[level]['label'], 'escalation_color': ladder[level]['color'], 'basis': 'statement lines'})
         a.update({'description': ladder[level]['description'], 'article_hits': len(story[actor]), 'keyword_hits': len(story[actor]),
-                  'outlet_count': len({s['outlet'].lower() for s in story[actor]}), 'telegram_hits': 0, 'top_articles': []})
+                  'outlet_count': len({_paper(s['outlet']) for s in story[actor]}), 'telegram_hits': 0, 'top_articles': []})
         if level:
             a['evidence'] = 'corroborated'      # each lit line stands on two outlets
             a['top_articles'] = [{'title': s['title'], 'url': s['url'], 'published': s['published'], 'source': s['outlet'],
