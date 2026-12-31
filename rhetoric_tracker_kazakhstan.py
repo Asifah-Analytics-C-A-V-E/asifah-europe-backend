@@ -1267,11 +1267,11 @@ def _background_refresh():
     time.sleep(210)
     while True:
         try:
-            if _acquire_scan_lock(ttl_sec=900):
+            import scan_turn                 # Dec 31 2026: a taken lock no longer skips a cycle
+            def _scan():
                 with _scan_lock:
                     run_kazakhstan_rhetoric_scan(force=True)
-            else:
-                print('[Kazakhstan Tracker] Another worker owns the scan window -- skipping')
+            scan_turn.run('rhetoric_tracker_kazakhstan', _scan)
         except Exception as e:
             print(f'[Kazakhstan Tracker] Background error: {str(e)[:120]}')
         time.sleep(REFRESH_INTERVAL_SEC)
