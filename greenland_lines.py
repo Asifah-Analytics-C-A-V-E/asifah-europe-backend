@@ -1,6 +1,6 @@
 """
 greenland_lines.py -- Asifah Analytics -- Europe backend
-v1.0.0 -- 31 December 2026
+v1.1.0 -- 31 December 2026
 
 WHO SAID WHAT ABOUT GREENLAND THIS WEEK, IN LINES A GENERAL READER CAN FOLLOW.
 
@@ -25,8 +25,8 @@ WHAT IT DOES
   a claim within STATEMENT_GAP_HOURS of each other are one statement.
 
 WHAT IT NEVER DOES
-  It moves no level and no score. It adds result['statement_lines'] and the plain
-  text at the top of the page. It makes no fetch, no Redis call and costs nothing.
+  Words never lift Greenland above L3 (see "The level rule" at the end).
+  It makes no fetch, no Redis call and costs nothing.
   It fails quietly: a problem here must never stop a scan.
 
 COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
@@ -37,7 +37,7 @@ from datetime import datetime, timedelta, timezone
 
 import evidence_rules as _ER
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'   # the level rule
 
 WINDOW_DAYS = 7
 STATEMENT_GAP_HOURS = 48
@@ -379,7 +379,7 @@ def read(articles, now=None):
         best = _best(i, st)
         row = {'id': i, 'label': label, 'what': what, 'state': state, 'outlets': len(outlets), 'stories': len(st),
                'means': [{'who': k, 'text': v} for k, v in means.items()],
-               'items': [{k: v for k, v in s.items() if not k.startswith('_')} for s in best[:SHOWN]]}
+               'all': st, 'items': [{k: v for k, v in s.items() if not k.startswith('_')} for s in best[:SHOWN]]}
         if i == 'us_claim':
             said = [g for g in _statements([s for s in st if _SAYS_IT.search(s['title'])]) if len({s['_o'] for s in g}) >= 2]
             row['statements'] = [{'first_reported': g[0]['published'], 'day': _day(g[0]['_t'] - _US_EAST), 'outlets': len({s['_o'] for s in g})} for g in said]
@@ -472,10 +472,107 @@ def _words(result):
     return lead, ' '.join(body)
 
 
+def public(r):
+    """The lines without the working rows."""
+    return {**r, 'lines': [{k: v for k, v in row.items() if k != 'all'} for row in r['lines']]}
+
+
 def attach(result, articles, now=None):
-    """Add statement_lines to a scan. Changes no level and no score; never raises."""
+    """Add statement_lines to a scan. The words only: the level rule is apply_levels. Never raises."""
     try:
-        result['statement_lines'] = read(articles, now=now)
+        result['statement_lines'] = public(read(articles, now=now))
     except Exception as e:
         print('[Greenland lines] skipped: %s' % str(e)[:120])
     return result
+
+
+# ── The level rule (Dec 31 2026) ────────────────────────────────────────
+#   L0  no US claim on two outlets this week
+#   L1  one claim, or an offer to buy
+#   L2  two or more separate claims, and Nuuk, Copenhagen or an ally says no in public
+#   L3  a threat of force, seizure or tariffs. Words stop here.
+#   L4  an act on two outlets: US forces take ground, tariffs over Greenland take
+#       effect, or Denmark calls in NATO under Article 4 or 5
+# One statement counts once. A headline about what would happen is not an act.
+ACT = [_rx(p) for p in (
+    r"\b(?:us|u\.s\.|usa|american|trump)\b.{0,30}\b(?:seizes?|seized|annexes|annexed|occup(?:y|ies|ied)|captures?|captured|invades?|invaded|takes over|took over) (?:control (?:of|over) )?(?:the )?(?:capital of |parts? of |all of )?%s(?:'s)?(?: (?:airport|port|capital|parliament|government|island))?(?=\s*(?:$|[,.;:-]|as\b|after\b|in\b|amid\b|despite\b|and\b|with\b|from\b|by\b))" % _GL,
+    r"\b(?:us|u\.s\.|american) (?:troops|forces|marines|soldiers)\b.{0,20}\b(?:storm|seize|occupy|enter|land (?:in|on)|landed (?:in|on)|take|took)\b.{0,30}\b(?:nuuk|capital|airport|parliament|without (?:consent|permission|approval))\b",
+    r"\b(?:tariffs?|sanctions?)\b.{0,60}\b(?:takes? effect|took effect|in force|in effect|kicks? in|kicked in|begins?|began)\b",
+    r"\b(?:denmark|danish|copenhagen|danmark)\b.{0,30}\b(?:invokes?|invoked|triggers?|triggered|calls? for|requests?)\b.{0,30}\barticle (?:4|5|four|five)\b")]
+NOT_YET = _rx(r"\b(?:if|would|could|may|might|should|will|to|threat\w*|fears?|warns?|plans?|plot\w*|option\w*|says? it|wants?|predicts?|vows?|unless|before|avoid\w*|not|never|no|hvis|vil)\b")
+
+
+def is_act(head):
+    """True when a headline says that the US has acted against Greenland or Denmark."""
+    head = re.sub(r"[\u2018\u2019]", "'", str(head or ''))
+    m = GREENLAND.search(head) and next((x for x in (rx.search(head) for rx in ACT) if x), None)
+    return bool(m) and not (_PAST.search(head) or _ASKS.search(head) or NOT_YET.search(head[:m.end()]))
+
+
+def acts(articles, now=None):
+    """-> {'outlets': [...], 'count': n, 'title': ...} for an act on two outlets this week, or None."""
+    now = now or datetime.now(timezone.utc)
+    outs, first = {}, None
+    for a in articles or []:
+        head, t = _ER.headline_of(a), _when(a)
+        if t and t < now - timedelta(days=WINDOW_DAYS + 1) or not is_act(head):
+            continue
+        o = str(_ER.outlet_of(a) or '')
+        if o and o != 'unknown' and o.lower() not in _SOCIAL:
+            outs[o], first = head, first or head
+    return {'outlets': sorted(outs), 'count': len(outs), 'title': first} if len(outs) >= 2 else None
+
+
+_NUUK_RX = _rx(r"\b%s\b" % _NUUK)
+_DANE_RX = _rx(r"\b%s\b" % _CPH)
+_RAW = {0: 0, 1: 22, 2: 42, 3: 62, 4: 80}        # a raw score in the middle of each band
+FLOOR = {0: 0, 1: 12, 2: 28, 3: 45, 4: 65}       # the tracker's own composite thresholds
+
+
+def _voices(row, rx):
+    st = [s for s in row.get('all') or [] if rx.search(s['title'])]
+    return len({s['_o'] for s in st if not s['_social'] and s['_o'] not in ('', 'unknown')})
+
+
+def levels(result, act=None):
+    """-> {actor: level} for the week, from the lines.
+    US        1 = one claim or an offer to buy on two outlets; 2 = two or more separate
+              claims that Nuuk, Copenhagen or an ally rejects in public;
+              3 = a threat of force, seizure or tariffs over Greenland
+    Greenland, Denmark   1 = it answers on two outlets; 2 = it answers a US level of 2
+              or more; Denmark also 1 for a defense step"""
+    lit = {r['id'] for r in result['lines'] if r['state'] == 'lit'}
+    claim, push = _line(result, 'us_claim'), _line(result, 'pushback')
+    n = len(claim.get('statements') or [])
+    us = 4 if act else 3 if lit & {'us_force', 'us_trade'} else 2 if n >= 2 and 'pushback' in lit else 1 if lit & {'us_claim', 'us_offer'} else 0
+    out = {'us_pressure': us}
+    for actor, rx in (('greenland_inuit', _NUUK_RX), ('denmark_nato', _DANE_RX)):
+        answers = _voices(push, rx) >= 2
+        out[actor] = (2 if us >= 2 else 1) if answers else 0
+    if not out['denmark_nato'] and 'defense' in lit:
+        out['denmark_nato'] = 1
+    return out
+
+
+def apply_levels(actor_scores, result, ladder, act=None):
+    """Put the levels on the actor cards. The phrase count stays as phrase_level."""
+    lv = levels(result, act)
+    lit = lambda i: next((r for r in result['lines'] if r['id'] == i and r['state'] == 'lit'), None)
+    push = lit('pushback')
+    story = {'us_pressure': next((_best(r['id'], r['all']) for r in map(lit, ('us_force', 'us_trade', 'us_claim', 'us_offer')) if r), []),
+             'greenland_inuit': _best('pushback', [s for s in (push or {}).get('all') or [] if _NUUK_RX.search(s['title'])]),
+             'denmark_nato': _best('pushback', [s for s in (push or {}).get('all') or [] if _DANE_RX.search(s['title'])]) or _best('defense', (lit('defense') or {}).get('all') or [])}
+    for actor, level in lv.items():
+        a = actor_scores.get(actor)
+        if not a:
+            continue
+        a['phrase_level'], a['phrase_raw'] = a.get('level', 0), a.get('raw_score', 0)
+        a.update({'level': level, 'raw_score': _RAW[level], 'label': ladder[level]['label'], 'escalation_level': level,
+                  'escalation_label': ladder[level]['label'], 'escalation_color': ladder[level]['color'], 'basis': 'statement lines'})
+        a.update({'description': ladder[level]['description'], 'article_hits': len(story[actor]), 'keyword_hits': len(story[actor]),
+                  'outlet_count': len({s['outlet'].lower() for s in story[actor]}), 'telegram_hits': 0, 'top_articles': []})
+        if level:
+            a['evidence'] = 'corroborated'      # each lit line stands on two outlets
+            a['top_articles'] = [{'title': s['title'], 'url': s['url'], 'published': s['published'], 'source': s['outlet'],
+                                  'matched_keywords': []} for s in story[actor][:5]]
+    return lv

@@ -132,12 +132,12 @@ _rhetoric_lock    = threading.Lock()
 # ESCALATION LEVELS
 # ============================================
 ESCALATION_LEVELS = {
-    0: {'label': 'Baseline',       'color': '#6b7280', 'description': 'Normal diplomatic noise — no acquisition pressure'},
-    1: {'label': 'Rhetoric',       'color': '#3b82f6', 'description': 'U.S. public statements of interest — no operational signals'},
-    2: {'label': 'Pressure',       'color': '#f59e0b', 'description': 'Active U.S. coercion, economic leverage, military signaling'},
-    3: {'label': 'Crisis',         'color': '#f97316', 'description': 'Formal protests, NATO consultations triggered, diplomatic rupture'},
-    4: {'label': 'Confrontation',  'color': '#ef4444', 'description': 'U.S. unilateral actions, Danish military deployment, Article 5 language'},
-    5: {'label': 'Rupture',        'color': '#dc2626', 'description': 'Military incident, annexation attempt, alliance fracture'},
+    0: {'label': 'Baseline',       'color': '#6b7280', 'description': 'No US claim on Greenland is confirmed this week'},
+    1: {'label': 'Rhetoric',       'color': '#3b82f6', 'description': 'One US claim or offer, reported by two outlets'},
+    2: {'label': 'Pressure',       'color': '#f59e0b', 'description': 'Two or more US claims, and Greenland, Denmark or an ally says no'},
+    3: {'label': 'Crisis',         'color': '#f97316', 'description': 'The US threatens force, seizure or tariffs. Words stop here'},
+    4: {'label': 'Confrontation',  'color': '#ef4444', 'description': 'The US acts: it takes ground, tariffs take effect, or Denmark calls in NATO'},
+    5: {'label': 'Rupture',        'color': '#dc2626', 'description': 'US and allied forces fight over Greenland, or the US holds it by force'},
 }
 
 
@@ -888,8 +888,28 @@ def run_greenland_rhetoric_scan(days=5):
         actor_scores[actor_id] = _score_actor(actor_id, actor_cfg, articles, telegram_msgs)
         print(f'[Greenland Rhetoric] {actor_cfg["name"]}: L{actor_scores[actor_id]["level"]} ({actor_scores[actor_id]["raw_score"]}/100)')
 
+    # Dec 31 2026: the US, Greenland and Denmark levels come from what was said, on two
+    # outlets, one statement counted once (greenland_lines.levels). Russia and China keep
+    # their phrases. Words stop at L3; L4 needs an act (greenland_lines.acts).
+    _said, _act = {}, None
+    try:
+        import greenland_lines
+        _act = greenland_lines.acts(articles)
+        _said = greenland_lines.apply_levels(actor_scores, greenland_lines.read(articles), ESCALATION_LEVELS, act=_act)
+    except Exception as _lv_err:
+        print(f'[Greenland Rhetoric] statement levels skipped: {str(_lv_err)[:80]}')
+
     # Composite theatre score
     composite = _compute_composite(actor_scores)
+    if _said:
+        _lv = _said['us_pressure']        # the theatre is the US line; no claim this week is L0
+        _lv = max(_lv, min(composite['russia_level'], composite['theatre_level']))
+        _info = ESCALATION_LEVELS[_lv]
+        _top = {0: 11, 1: 27, 2: 44, 3: 64, 4: 84}[min(_lv, 4)]
+        composite.update({'theatre_level': _lv, 'theatre_escalation_level': _lv,
+                          'theatre_score': min(_top, max(greenland_lines.FLOOR[min(_lv, 4)], composite['theatre_score'])),
+                          'theatre_escalation_label': _info['label'], 'theatre_escalation_color': _info['color'],
+                          'theatre_label': _info['label'], 'theatre_color': _info['color']})
 
     elapsed = round(time.time() - start_time, 1)
     now = datetime.now(timezone.utc).isoformat()
@@ -976,6 +996,9 @@ def run_greenland_rhetoric_scan(days=5):
     _bf_level, _bf_ids = breach_floor(result.get('theatre_level', 0),
                                       (result.get('interpretation') or {}).get('red_lines'),
                                       _BREACH_LIFT_LINES)
+    # Dec 31 2026: words stop at L3, so two red lines on words no longer make L4. An act does.
+    if _said:
+        _bf_level = min(_bf_level, 4 if _act else 3)
     if _bf_ids and _bf_level > result.get('theatre_level', 0):
         _info = ESCALATION_LEVELS[_bf_level]
         result.update({'theatre_level': _bf_level, 'theatre_escalation_level': _bf_level,
@@ -988,7 +1011,7 @@ def run_greenland_rhetoric_scan(days=5):
     # theatre level, before anything is cached or written for other trackers.
     try:
         import level_gate
-        result = level_gate.apply(result, 'greenland', ladder=ESCALATION_LEVELS, articles=articles)
+        result = level_gate.apply(result, 'greenland', ladder=ESCALATION_LEVELS, articles=articles, act=_act)
         result['is_sovereignty_crisis'] = result.get('theatre_level', 0) >= 3
     except Exception as _lg_err:
         print(f'[Greenland Rhetoric] level gate skipped: {str(_lg_err)[:80]}')

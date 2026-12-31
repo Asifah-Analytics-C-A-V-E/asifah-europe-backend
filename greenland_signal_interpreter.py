@@ -956,7 +956,7 @@ def build_top_signals(scan_data):
             'priority':   12,
             'category':   'red_line_breached',
             'theatre':    'greenland',
-            'level':      max(theatre_level, 4),
+            'level':      max(theatre_level, 3),   # Dec 31 2026: words stop at L3; an act has already made the theatre L4
             'icon':       rl.get('icon', '🚨'),
             'color':      '#dc2626',
             'short_text': f'{GREENLAND_FLAG} GREENLAND: BREACH — {label[:55]}',

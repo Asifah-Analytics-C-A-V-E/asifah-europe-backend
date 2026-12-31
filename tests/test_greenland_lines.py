@@ -302,6 +302,33 @@ def main():
     check('a US headline is not quoted as the Danish answer on Cuba', 'spoke out' in mars['read'], False)
     check('attach moves no level', {k: scan[k] for k in before}, before)
 
+    # The level rule: words stop at L3, an act is L4.
+    def lv(*rows, act=False):
+        arts = [art(*x) for x in rows]
+        return G.levels(G.read(arts, now=NOW), G.acts(arts, now=NOW))['us_pressure']
+    one = [("Trump: We have total control of Greenland", 'Reuters', 30), ("Trump claims Greenland deal gives US 'total control'", 'BBC', 30)]
+    threat = [("White House discussing 'options' to acquire Greenland, says military use isn't off the table", 'CNN', 30),
+              ("Using military in Greenland 'always an option,' White House says", 'AFP', 30)]
+    tariff = [('Trump says 8 EU countries to be charged 10% tariff for opposing US control of Greenland', 'NPR', 30),
+              ('Trump announces a 10% tariff on 8 European countries for opposing U.S. control of Greenland', 'PBS', 30)]
+    check('L0: home news only', lv(('Greenland opens new airport to lure tourists', 'ORF', 30), ('Naalakkersuisut presents budget', 'KNR', 30)), 0)
+    check('L1: one claim', lv(*one), 1)
+    check('L1: one outlet is not enough', lv(one[0]), 0)
+    check('L2: this week', G.levels(G.read(WEEK, now=NOW)), {'us_pressure': 2, 'greenland_inuit': 2, 'denmark_nato': 0})
+    check('L1: two claims and nobody answers', lv(*[x for x in [("Trump claims US has 'total control' of Greenland under permanent deal", 'Reuters', 25),
+          ("Trump claims Greenland deal gives US 'total control'", 'BBC', 25), *one]]), 1)
+    check('L3: a threat of force', lv(*threat), 3)
+    check('L3: a threat of force and tariffs is still words', lv(*threat, *tariff), 3)
+    acts = [('US troops seize Nuuk airport in Greenland', 'Reuters', 30), ('US seizes Greenland airport as Denmark protests', 'BBC', 30)]
+    check('L4: an act on two outlets', lv(*acts), 4)
+    check('an act on one outlet is not L4', lv(acts[0]) < 4, True)
+    for head in ('Danish PM warns NATO ends if US seizes Greenland', 'Trump threatens to seize Greenland', 'What happens if the US invades Greenland?',
+                 'Trump says tariffs over Greenland will take effect Feb. 1', 'Denmark rules out Article 4 over Greenland for now',
+                 'Trump claims US seized control of Greenland talks', 'US takes over Greenland weather station under pact'):
+        check('headline not an act: ' + head, G.is_act(head), False)
+    for head in ('US tariffs over Greenland take effect', 'Denmark invokes Article 4 over Greenland', 'US annexes Greenland', 'American forces occupy Nuuk in Greenland'):
+        check('headline an act: ' + head, G.is_act(head), True)
+
     # Two stories must not add up to a rumor that neither of them reports.
     heads = lambda *t: {'rumint_articles': [art(x, 'Reuters', 30) for x in t]}
     check('no rumor from two unrelated stories', I._score_rumint(heads('Greenland deal takes effect soon', 'Nuuk talks on fishing quotas end'))['band'], 'off')
