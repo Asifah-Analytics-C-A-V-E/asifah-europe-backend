@@ -68,7 +68,8 @@ def _named_in_headline(it):
     return bool(_HEADLINE_RX.search(_er.headline_of({'title': it.get('title') or ''})))
 
 
-INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: strict corpus (whole words, no publisher name); red lines read from headlines naming the country
+INTERPRETER_VERSION = '1.3.0'   # Dec 31 2026: page text answers first, from greenland_lines; no level moves
+# 1.2.0: Dec 24 2026: strict corpus (whole words, no publisher name); red lines read from headlines naming the country
 THIN_MIN_ARTICLES = 25
 
 # Evidence triggers per red line (breach, approach). BREACHED = a breach phrase
@@ -113,20 +114,22 @@ SCORED_RED_LINES = list(RED_LINE_TRIGGERS)
 
 # The negotiated track (Sept 2026 deal). Date-stamped background, not scored.
 AGREEMENT_BASELINE = {
-    'as_of': '2026-12-24',
-    'what': ('US-Denmark-Greenland defence agreement announced Sept 18 2026, amending the 1951 agreement: '
-             'Pituffik modernised and expanded, new defence areas at Narsarsuaq and Mestersvig, US movement '
-             'rights between areas, non-NATO military presence excluded, investment screening for non-NATO/'
-             'non-EU investors. No end date.'),
-    'sovereignty': ('Danish sovereignty and Greenland\'s self-determination reaffirmed; an independent Greenland '
-                    'would have to stay in NATO and take on the agreement.'),
-    'status': ('Approved by Greenland\'s parliament in early November 2026 (16-0, seven abstentions) and by Denmark\'s '
-               'on Nov 19 2026 (109-0). It takes effect once Copenhagen notifies Washington; no US Senate vote is needed.'),
-    'rhetoric_gap': ('Trump called it "permanent control over security and all other needs"; Nuuk and '
-                     'Copenhagen call it a sovereignty-respecting defence pact. The gap is the thing to watch.'),
+    'as_of': '2026-12-31',
+    'what': ('The US, Denmark and Greenland signed a defense pact on September 22, 2026. It changes their 1951 agreement. '
+             'The US may modernize Pituffik and use two more areas, Narsarsuaq and Mestersvig. Only NATO forces may be '
+             'based on the island. Investors from outside NATO and the EU are screened. The pact has no end date.'),
+    'sovereignty': ('Denmark keeps sovereignty, and the people of Greenland keep the right to choose their future. '
+                    'An independent Greenland would have to stay in NATO and keep the pact.'),
+    'status': ('Greenland\'s parliament approved the pact in early November 2026 (16 to 0, with seven abstentions). '
+               'Denmark\'s parliament approved it on November 19 (109 to 0). It takes effect when Denmark gives '
+               'the US formal notice. We found no report of that notice by December 31.'),
+    'rhetoric_gap': ('The words and the text do not match. Trump said \u201ctotal control\u201d on December 24 and '
+                     '\u201cGreenland is ours\u201d on December 29. Greenland\'s government answered that the US '
+                     'does not have total control.'),
     'sources': ['https://eprs.europarl.europa.eu/contents/publications/EPRS/2026/10/EPRS_ATA(2026)791543.html',
-                'https://www.aljazeera.com/news/2026/9/18/trump-claims-deal-with-denmark-gives-us-permanent-control-over-greenland',
-                'https://www.aljazeera.com/news/2026/11/19/denmark-parliament-approves-security-deal-with-greenland-and-us'],
+                'https://www.aljazeera.com/news/2026/9/22/us-signs-tremendous-arctic-security-deal-with-denmark-greenland',
+                'https://www.aljazeera.com/news/2026/11/19/denmark-parliament-approves-security-deal-with-greenland-and-us',
+                'https://www.newsweek.com/greenland-trump-total-control-12889659'],
 }
 AGREEMENT_ACTIVE = ['defence agreement', 'defense agreement', 'greenland agreement', 'greenland deal',
                     '1951 agreement', 'narsarsuaq', 'mestersvig', 'inatsisartut approves', 'folketing approves',
@@ -152,8 +155,7 @@ RED_LINES = [
         'color':    '#dc2626',
         'icon':     '🦅',
         'category': 'us_escalation',
-        'source':   'International law -- unilateral acquisition of allied territory triggers '
-                    'Article 5 ambiguity and NATO cohesion crisis',
+        'source':   'Why it matters: one NATO member would take land from another. NATO has no plan for that.',
     },
     {
         'id':       'pituffik_access_demand',
@@ -164,8 +166,7 @@ RED_LINES = [
         'color':    '#dc2626',
         'icon':     '🛡️',
         'category': 'us_escalation',
-        'source':   'Pituffik Space Base is the US military\'s northernmost installation -- '
-                    'any basing ultimatum reframes the relationship from allied to coercive',
+        'source':   'Why it matters: Pituffik is the northernmost US base. A demand with a deadline turns an ally into a target.',
     },
     {
         'id':       'nato_article5_invocation',
@@ -176,8 +177,7 @@ RED_LINES = [
         'color':    '#dc2626',
         'icon':     '🛡️',
         'category': 'alliance_fracture',
-        'source':   'Article 5 invocation against a NATO member would be unprecedented -- '
-                    'alliance-ending signal; redefines transatlantic security architecture',
+        'source':   'Why it matters: NATO has used Article 5 once, after September 11, 2001, and never against a member.',
     },
     {
         'id':       'russia_northern_fleet_surge',
@@ -189,8 +189,7 @@ RED_LINES = [
         'color':    '#ef4444',
         'icon':     '🐻',
         'category': 'russia_opportunism',
-        'source':   'GIUK Gap is NATO\'s primary anti-submarine chokepoint -- '
-                    'Russian SSBN activity during US-NATO friction is a deliberate exploitation signal',
+        'source':   'Why it matters: Russian submarines reach the Atlantic through the gap between Greenland, Iceland and Britain.',
     },
     {
         'id':       'us_economic_coercion_denmark',
@@ -201,8 +200,7 @@ RED_LINES = [
         'color':    '#f97316',
         'icon':     '💰',
         'category': 'us_escalation',
-        'source':   'Economic coercion of an ally marks qualitative escalation from rhetoric '
-                    'to operational pressure -- historically precedes further escalation',
+        'source':   'Why it matters: it moves the dispute from words to costs. In January 2026 the US announced such tariffs and dropped them four days later.',
     },
     {
         'id':       'greenland_formal_independence_vote',
@@ -213,8 +211,7 @@ RED_LINES = [
         'color':    '#f97316',
         'icon':     '🧊',
         'category': 'sovereignty_signal',
-        'source':   'Paradox signal: US pressure may accelerate Greenlandic independence drive '
-                    '-- independence would complicate US acquisition far more than Danish sovereignty',
+        'source':   'Why it matters: an independent Greenland could make its own deals, but the 2026 pact would still bind it.',
     },
     {
         'id':       'denmark_military_deployment_arctic',
@@ -225,8 +222,7 @@ RED_LINES = [
         'color':    '#f97316',
         'icon':     '🛳️',
         'category': 'sovereignty_signal',
-        'source':   'Danish military deployment to Greenland signals Copenhagen treating '
-                    'US pressure as a sovereignty threat requiring kinetic posture',
+        'source':   'Why it matters: Denmark sent more troops in January 2026, during the US threats.',
     },
     {
         'id':       'russia_wedge_diplomacy',
@@ -237,8 +233,7 @@ RED_LINES = [
         'color':    '#f59e0b',
         'icon':     '🐻',
         'category': 'russia_opportunism',
-        'source':   'Russia has historical pattern of exploiting NATO internal friction '
-                    'with wedge offers (Ukraine, Hungary, Turkey); Arctic version would be novel',
+        'source':   'Why it matters: Russia gains when NATO members argue. An offer to Greenland would widen the split.',
     },
     {
         'id':       'nato_ally_public_rebuke_us',
@@ -249,8 +244,7 @@ RED_LINES = [
         'color':    '#f59e0b',
         'icon':     '🌐',
         'category': 'alliance_fracture',
-        'source':   'Multi-ally rebuke signals alliance-wide cohesion crisis -- '
-                    'not just a bilateral Denmark-US dispute',
+        'source':   'Why it matters: the dispute would no longer be only between Denmark and the US.',
     },
     {
         'id':       'greenland_us_dialogue',
@@ -261,8 +255,7 @@ RED_LINES = [
         'color':    '#10b981',
         'icon':     '🤝',
         'category': 'deescalation_signal',
-        'source':   'Dialogue signal -- could indicate negotiated resolution or Danish '
-                    'willingness to accommodate some US security interests',
+        'source':   'Why it matters: talks lower the risk, if Greenland and Denmark both take part.',
     },
 ]
 
@@ -281,8 +274,7 @@ HISTORICAL_PRECEDENTS = [
             'denmark_level_min': 2,
             'nato_invoked':     False,
         },
-        'outcome':     'Denmark refused sale. US retained Thule basing rights under 1951 Defense Agreement. '
-                       'Bilateral relationship survived -- acquisition ambition did not.',
+        'outcome':     'Denmark refused to sell. The US kept its base at Thule under a 1951 agreement, and the two stayed allies.',
         'window_hours': 0,
         'confidence':   'High',
     },
@@ -296,9 +288,7 @@ HISTORICAL_PRECEDENTS = [
             'seller_willing':    True,
             'nato_invoked':      False,
         },
-        'outcome':     'Completed purchase from willing seller (Russia). No analog to Greenland -- '
-                       'Denmark is a NATO ally with democratic self-determination protections. '
-                       'Historical parallel used by Trump; analytically weak.',
+        'outcome':     'Russia wanted to sell, so the sale went through. Denmark does not want to sell, so the case is a weak match.',
         'window_hours': 0,
         'confidence':   'Low',
     },
@@ -312,9 +302,7 @@ HISTORICAL_PRECEDENTS = [
             'multilateral':      True,
             'nato_invoked':      False,
         },
-        'outcome':     'Sovereignty preserved with negotiated access rights. '
-                       'Template: US could seek negotiated access rights to Pituffik/Arctic '
-                       'without requiring full acquisition -- diplomatic off-ramp.',
+        'outcome':     'Norway got sovereignty, and other states kept the right to work and trade there. The 2026 Greenland pact follows the same idea: Denmark keeps sovereignty, and the US gets bases.',
         'window_hours': 0,
         'confidence':   'Medium',
     },
@@ -328,9 +316,7 @@ HISTORICAL_PRECEDENTS = [
             'nato_invoked':      False,
             'sovereignty_defense_min': 2,
         },
-        'outcome':     'Rhetoric at L2-3; no operational action. Pattern: Trump maximum-pressure '
-                       'rhetoric does not always escalate to action. Watch for operational signals '
-                       '(troop movements, formal ultimatums) as escalation threshold.',
+        'outcome':     'The US demanded the canal, Panama said no, and the US did not take it. Strong words did not turn into an act.',
         'window_hours': 168,
         'confidence':   'High',
     },
@@ -344,10 +330,7 @@ HISTORICAL_PRECEDENTS = [
             'unilateral_action':     True,
             'sovereignty_defense_min': 1,
         },
-        'outcome':     'Annexation completed by force. Formal "referendum" held under occupation. '
-                       'NOT a US analog -- included to calibrate severity of coercive acquisition signals. '
-                       'If US reaches L4+ with unilateral action signals, this precedent becomes relevant '
-                       'for modeling alliance response.',
+        'outcome':     'Russia sent troops first and held a vote under occupation after. We keep this case only as a measure of the worst outcome.',
         'window_hours': 72,
         'confidence':   'High',
     },
@@ -393,40 +376,40 @@ def _agreement_track(corpus):
     act = find(corpus, AGREEMENT_ACTIVE)
     strain = find(corpus, AGREEMENT_STRAIN)
     na, ns = len(act['outlets']), len(strain['outlets'])
+    # The status rule is unchanged; only the words are plain (Dec 31 2026).
     if na and ns >= 2:
-        status, read = 'contested', (f'The defence agreement is in the news ({na} outlets) alongside strain language '
-                                     f'({ns} outlets) -- "permanent control" rhetoric, protests or rejection talk. '
-                                     'The negotiated track is being tested.')
+        status, read = 'contested', (f'The 2026 defense pact is under strain. {na} outlets report on it, and {ns} report '
+                                     'claims of control, protests or a rejection.')
     elif na:
-        status, read = 'holding', (f'The defence agreement is the frame ({na} outlets) without corroborated strain -- '
-                                   'the crisis is running on the negotiated track.')
+        status, read = 'holding', (f'The 2026 defense pact still holds. {na} outlet{"s" if na != 1 else ""} '
+                                   f'report{"s" if na == 1 else ""} on it this week, and no two outlets report a break.')
     elif ns >= 2:
-        status, read = 'strain', (f'Strain language without the agreement in view ({ns} outlets) -- watch for '
-                                  're-escalation outside the negotiated track.')
+        status, read = 'strain', (f'{ns} outlets report claims of control or a rejection, and none of them mentions the '
+                                  '2026 defense pact.')
     else:
-        status, read = 'quiet', 'Nothing new on the agreement was reported this cycle.'
+        status, read = 'quiet', 'No outlet we read reports news on the 2026 defense pact this week.'
     return {'status': status, 'agreement_outlets': na, 'strain_outlets': ns, 'read': read,
             'baseline': AGREEMENT_BASELINE,
             'evidence': (act['evidence'][:2] + strain['evidence'][:2])[:4]}
 
 
-def _top_indicator(actors_lv, red_lines, agreement, health):
+def _top_indicator(actors_lv, red_lines, agreement, health, lines=None):
+    """One plain sentence, the answer first. Words only: nothing reads a level from it."""
     br = [r for r in red_lines if r['status'] == 'BREACHED']
-    us = actors_lv.get('us_pressure', 0)
+    ap = [r for r in red_lines if r['status'] == 'APPROACHING']
     if br:
-        line = f"{br[0]['label']}: corroborated by {br[0]['breach_outlets']} outlets."
+        line = f"{br[0]['label']}: {br[0]['breach_outlets']} outlets report it."
+    elif (lines or {}).get('lit') and lines.get('lead'):
+        line = lines['lead']
     elif agreement['status'] == 'contested':
-        line = 'The defence agreement is being tested -- "control" rhetoric and pushback in the same cycle.'
-    elif us >= 3:
-        line = f'US pressure on Greenland is back at L{us} -- watch whether it stays inside the agreement or steps outside it.'
-    elif agreement['status'] == 'holding':
-        line = 'The crisis is running on the negotiated track: the Sept 2026 defence agreement frames this cycle.'
-    elif any(r['status'] == 'APPROACHING' for r in red_lines):
-        r = next(r for r in red_lines if r['status'] == 'APPROACHING')
-        line = f"Watching: {r['label'].lower()} -- reported, not corroborated."
+        line = 'The 2026 defense pact is under strain: claims of US control and the answer to them are both in the news.'
+    elif ap:
+        line = f"{ap[0]['label']}: one report, not yet confirmed by a second outlet."
+    elif (lines or {}).get('lead'):
+        line = lines['lead']
     else:
-        line = 'No coercion signal is corroborated this cycle; the negotiated track is the baseline.'
-    return ('Thin read -- ' + line) if health['thin'] else line
+        line = 'No threat over Greenland is confirmed by two outlets this week.'
+    return ('We read few reports in this scan, so something may be missing. ' + line) if health['thin'] else line
 
 
 # ============================================================
@@ -475,37 +458,37 @@ def _match_historical(scan_data):
         if 'us_pressure_min' in sigs:
             check(
                 us_level >= sigs['us_pressure_min'],
-                f'US pressure L{us_level} >= L{sigs["us_pressure_min"]}',
+                f'US pressure is at L{us_level}',
                 weight=3
             )
         if 'sovereignty_defense_min' in sigs:
             check(
                 sovereignty_defense >= sigs['sovereignty_defense_min'],
-                f'Sovereignty defense L{sovereignty_defense} >= L{sigs["sovereignty_defense_min"]}',
+                f'Pushback is at L{sovereignty_defense}',
                 weight=2
             )
         if 'nato_invoked' in sigs:
             check(
                 nato_invoked == sigs['nato_invoked'],
-                f'NATO invoked: {nato_invoked}',
+                'NATO was called in' if nato_invoked else 'NATO was not called in',
                 weight=2
             )
         if 'unilateral_action' in sigs:
             check(
                 unilateral_action == sigs['unilateral_action'],
-                f'Unilateral action: {unilateral_action}',
+                'The US acted alone' if unilateral_action else 'The US did not act alone',
                 weight=3
             )
         if 'seller_willing' in sigs:
             check(
                 seller_willing == sigs['seller_willing'],
-                f'Greenland willing to negotiate: {seller_willing}',
+                'The owner wants to sell' if seller_willing else 'The owner does not want to sell',
                 weight=2
             )
         if 'multilateral' in sigs:
             check(
                 multilateral == sigs['multilateral'],
-                f'Multilateral engagement: {multilateral}',
+                'Several states take part' if multilateral else 'Only the parties take part',
                 weight=1
             )
 
@@ -535,211 +518,105 @@ def _match_historical(scan_data):
 # SO WHAT BUILDER
 # ============================================================
 
+def _lit(lines, line_id):
+    return next((r for r in (lines or {}).get('lines') or [] if r.get('id') == line_id and r.get('state') == 'lit'), None)
+
+
+# What a lit line means, in this order: the most serious first.
+_MEANING_ORDER = ('us_force', 'us_trade', 'us_claim', 'us_offer', 'us_moves', 'russia', 'independence', 'pushback', 'china')
+
+WATCH_LIST = [
+    'US troops or ships go outside the areas that the 2026 pact allows. That would be an act and not words.',
+    'Washington announces tariffs or sanctions over Greenland, as it did in January 2026.',
+    'Denmark gives the US formal notice, and the pact takes effect.',
+    'Denmark asks NATO for formal talks (Article 4), or large allies stay silent.',
+    'Greenland sets a date for a vote on independence.',
+    'Russia moves forces or opens bases in answer to new US bases.',
+]
+
+
 def _build_so_what(scan_data, red_lines_triggered, historical_matches):
+    """The assessment card, answer first, in short plain sentences (Dec 31 2026).
+
+    The three flags at the end feed the regional signals, so their rules are
+    unchanged. The words come from greenland_lines (what was said this week).
     """
-    Generate Greenland strategic assessment.
-    Frame: Three-question analysis --
-      1. US escalation trajectory
-      2. Alliance cohesion under pressure
-      3. Russian Arctic opportunism and GIUK/SSBN implications
-    """
-    actors = scan_data.get('actors', {})
+    actors = scan_data.get('actors', {}) or {}
 
-    us_level        = actors.get('us_pressure',     {}).get('level',
-                      actors.get('us_pressure',     {}).get('escalation_level', 0))
-    greenland_level = actors.get('greenland_inuit', {}).get('level',
-                      actors.get('greenland_inuit', {}).get('escalation_level', 0))
-    denmark_level   = actors.get('denmark_nato',    {}).get('level',
-                      actors.get('denmark_nato',    {}).get('escalation_level', 0))
-    russia_level    = actors.get('russia_arctic',   {}).get('level',
-                      actors.get('russia_arctic',   {}).get('escalation_level', 0))
+    def lv(actor):
+        a = actors.get(actor) or {}
+        return a.get('level', a.get('escalation_level', 0)) or 0
 
-    theatre_score      = scan_data.get('theatre_score', 0)
-    russia_opportunism = scan_data.get('russia_opportunism', False)
-    convergence_signal = scan_data.get('convergence_signal', '')
-    delta              = scan_data.get('delta', {}) or {}
-    delta_dir          = delta.get('direction', 'stable')
-    score_change       = delta.get('score_change', 0)
+    us_level, greenland_level = lv('us_pressure'), lv('greenland_inuit')
+    denmark_level, russia_level = lv('denmark_nato'), lv('russia_arctic')
+    lines = scan_data.get('statement_lines') or {}
+    delta = scan_data.get('delta', {}) or {}
+    breached = [r for r in red_lines_triggered if r['status'] == 'BREACHED']
 
-    breached_count   = sum(1 for r in red_lines_triggered if r['status'] == 'BREACHED')
-    approaching_count = sum(1 for r in red_lines_triggered if r['status'] == 'APPROACHING')
-    top_match = historical_matches[0] if historical_matches else None
-
-    # ── Derived signals ──
     sovereignty_hardening = greenland_level >= 3 or denmark_level >= 3
-    nato_cohesion_risk    = us_level >= 3 and denmark_level >= 2
-    russia_exploiting     = russia_opportunism or russia_level >= 3
+    nato_cohesion_risk = us_level >= 3 and denmark_level >= 2
+    russia_exploiting = scan_data.get('russia_opportunism', False) or russia_level >= 3
     alliance_fracture_risk = us_level >= 4 and denmark_level >= 3
 
-    # ── Scenario label ──
+    # ── The headline of the card ──
     if us_level >= 4 and denmark_level >= 4:
-        scenario       = 'CONFRONTATION -- U.S. vs. NATO Ally, Alliance at Risk'
-        scenario_color = '#dc2626'
-        scenario_icon  = '🔴'
+        scenario, color, icon = 'Open confrontation: the US against a NATO ally', '#dc2626', '🔴'
     elif us_level >= 4 or (us_level >= 3 and russia_exploiting):
-        scenario       = 'CRISIS -- Coercive Pressure + Russian Opportunism Active'
-        scenario_color = '#f97316'
-        scenario_icon  = '🟠'
+        scenario, color, icon = 'Crisis: the US presses hard, and Russia can gain from it', '#f97316', '🟠'
     elif us_level >= 3 and sovereignty_hardening:
-        scenario       = 'ELEVATED -- Active Coercion, Sovereignty Defense Engaged'
-        scenario_color = '#f59e0b'
-        scenario_icon  = '🟡'
+        scenario, color, icon = 'High pressure: the US presses, and Greenland or Denmark pushes back hard', '#f59e0b', '🟡'
     elif us_level >= 2 and (denmark_level >= 2 or russia_level >= 2):
-        scenario       = 'PRESSURE -- U.S. Coercion Active, Responses Forming'
-        scenario_color = '#3b82f6'
-        scenario_icon  = '🔵'
-    elif us_level >= 1:
-        scenario       = 'MONITORING -- U.S. Rhetoric, Below Coercion Threshold'
-        scenario_color = '#6b7280'
-        scenario_icon  = '⚪'
+        scenario, color, icon = 'Pressure: the US presses, and others respond', '#3b82f6', '🔵'
+    elif _lit(lines, 'us_force') or _lit(lines, 'us_trade'):
+        scenario, color, icon = 'Threats: no act is confirmed', '#6b7280', '⚪'
+    elif us_level >= 1 or _lit(lines, 'us_claim') or _lit(lines, 'us_offer'):
+        scenario, color, icon = 'Words, not acts: the US talks about Greenland, and no move against it is confirmed', '#6b7280', '⚪'
     else:
-        scenario       = 'BASELINE -- Diplomatic Noise, No Active Pressure'
-        scenario_color = '#6b7280'
-        scenario_icon  = '⚪'
+        scenario, color, icon = 'Quiet: no US pressure is confirmed', '#6b7280', '⚪'
 
     # ── Situation ──
-    situation_parts = []
+    situation = [lines.get('read') or 'No threat over Greenland is confirmed by two outlets this week.']
+    if delta.get('direction') == 'rising' and (delta.get('score_change') or 0) >= 8:
+        situation.append('Reports are rising fast against the recent average.')
 
-    if us_level >= 1:
-        situation_parts.append(
-            f'U.S. pressure on Greenland at L{us_level} -- '
-            f'{"operational coercion signals beyond rhetoric" if us_level >= 3 else "rhetorical pressure, no operational signals yet"}. '
-            f'Pituffik Space Base (formerly Thule AFB) and Arctic mineral access are the '
-            f'primary stated US strategic interests.'
-        )
-
-    if sovereignty_hardening:
-        situation_parts.append(
-            f'Sovereignty defense hardening: Greenland/Inuit at L{greenland_level}, '
-            f'Denmark/NATO at L{denmark_level}. '
-            f'Key dynamic: U.S. pressure is paradoxically accelerating Greenlandic independence '
-            f'sentiment -- Greenlanders want freedom from Copenhagen, not a new flag from Washington.'
-        )
-
-    if nato_cohesion_risk:
-        situation_parts.append(
-            f'NATO alliance cohesion at risk: U.S. at L{us_level} vs. Danish ally at L{denmark_level}. '
-            f'Every European capital is watching this as a signal of future U.S. reliability under Article 5. '
-            f'Alliance credibility is the broader strategic stake beyond Greenland itself.'
-        )
-
-    if russia_exploiting:
-        situation_parts.append(
-            f'Russia Arctic opportunism at L{russia_level} -- '
-            f'Kremlin is exploiting U.S.-NATO friction. Critical sub-text: '
-            f'Russian Northern Fleet SSBNs patrol through the GIUK Gap '
-            f'(Greenland-Iceland-UK), NATO\'s primary anti-submarine chokepoint. '
-            f'Greenland access directly affects U.S. ability to track Russian nuclear submarine '
-            f'approaches to the East Coast and Caribbean.'
-        )
-
-    if delta_dir == 'rising' and score_change >= 8:
-        situation_parts.append(
-            'Trajectory accelerating -- rhetoric rising sharply against its recent average.'
-        )
-
-    if not situation_parts:
-        situation_parts.append(
-            'Baseline conditions. U.S. rhetorical interest in Greenland predates Trump -- '
-            'monitoring for shift from stated interest to operational pressure signals.'
-        )
-
-    # ── Key indicators ──
+    # ── What to know behind it ──
     indicators = []
-
     if nato_cohesion_risk:
-        indicators.append(
-            'NATO COHESION SIGNAL: Track whether European allies (France, UK, Germany) '
-            'are formally coordinating with Denmark or staying silent. Silent allies = '
-            'US pressure is working; coordinated rebuke = alliance is holding against pressure.'
-        )
-
+        indicators.append('NATO: watch whether France, Britain and Germany speak for Denmark. Silence tells Washington '
+                          'that pressure works.')
     if russia_exploiting:
-        indicators.append(
-            'RUSSIA ARCTIC WATCH: Northern Fleet exercise tempo + SSBN departure signals '
-            'from Severomorsk are the key intelligence indicators. Russian basing expansion '
-            'in Svalbard, Franz Josef Land, or Arctic Canada approaches is the tripwire. '
-            'Any Russian "offer" to Greenland is a wedge diplomacy signal, not altruism.'
-        )
-
-    if us_level >= 2:
-        indicators.append(
-            'US ESCALATION LADDER: Rhetoric (L1) -> Economic coercion (L2-3) -> '
-            'Formal ultimatum / unilateral action (L4-5). Watch for Pentagon operational '
-            'planning signals and Congressional legislation as escalation leading indicators -- '
-            'these move before presidential rhetoric shifts to action.'
-        )
-
+        indicators.append('Russia: its submarines pass between Greenland, Iceland and Britain to reach the Atlantic. '
+                          'When allies argue about Greenland, they watch that gap less.')
     if sovereignty_hardening:
-        indicators.append(
-            'INDEPENDENCE PARADOX: Greenlandic independence polling is rising under US pressure. '
-            'An independent Greenland would be harder for the US to acquire than '
-            'Danish-administered Greenland -- monitor Naalakkersuisut (Premier Jens-Frederik Nielsen) referendum signals '
-            'as a counter-leverage mechanism by Nuuk.'
-        )
+        indicators.append('Independence: US pressure can push Greenland toward independence from Denmark. That does not '
+                          'mean that it would join the US.')
+    if breached:
+        indicators.append(f'{len(breached)} red line{"s are" if len(breached) != 1 else " is"} crossed: '
+                          + '; '.join(r['label'] for r in breached[:3]) + '.')
 
-    if breached_count >= 1:
-        indicators.append(
-            f'{breached_count} red line(s) currently breached -- '
-            f'signals that historically precede escalation from rhetorical to operational pressure.'
-        )
-
-    # ── Assessment ──
-    assessment_parts = []
-
-    if top_match and top_match['similarity'] >= 55:
-        assessment_parts.append(
-            f'Current signal pattern shows {top_match["similarity"]}% similarity to '
-            f'{top_match["label"]}. In that case: {top_match["outcome"].lower()}'
-        )
-        assessment_parts.append(
-            f'Confidence: {top_match["confidence"]}. Analytical estimate only.'
-        )
+    # ── What it means ──
+    row = next((r for r in (_lit(lines, i) for i in _MEANING_ORDER) if r), None)
+    if row:
+        assessment = ' '.join(f"{m['who']}: {m['text']}" for m in row['means'])
     else:
-        if us_level >= 2:
-            assessment_parts.append(
-                'Pattern below historical escalation threshold. '
-                'Closest analog: Trump Panama Canal rhetoric (2024-25) -- '
-                'maximum-pressure language without operational follow-through. '
-                'Watch for Pentagon/EUCOM signals, not just White House statements.'
-            )
-
-    # ── Watch list ──
-    watch_items = [
-        'Pentagon/EUCOM operational planning signals re: Greenland basing -- '
-        'military movement precedes diplomatic ultimatum historically',
-        'Danish parliamentary unity -- coalition fracture under US pressure '
-        'would signal Copenhagen\'s resolve weakening',
-        'Greenlandic election signals -- early elections or coalition shifts '
-        'in Nuuk could indicate independence referendum path accelerating',
-        'Russian Northern Fleet exercise tempo -- surge activity timed to '
-        'US-NATO friction is deliberate GIUK exploitation signal',
-        'EU/European Commission formal response -- Brussels silence = '
-        'US pressure working; formal EU statement = multilateral resistance forming',
-    ]
-    if russia_level >= 3:
-        watch_items.insert(0,
-            'PRIORITY WATCH: Russian Arctic basing expansion or SSBN surge -- '
-            'Kremlin is using US-NATO friction to reposition for GIUK chokepoint advantage'
-        )
+        assessment = ('A quiet week changes nothing in the law. Denmark keeps sovereignty, and the 2026 pact sets what '
+                      'the US may do.')
 
     return {
         'scenario':                scenario,
-        'scenario_color':          scenario_color,
-        'scenario_icon':           scenario_icon,
-        'situation':               ' '.join(situation_parts),
+        'scenario_color':          color,
+        'scenario_icon':           icon,
+        'situation':               ' '.join(situation),
         'key_indicators':          indicators,
-        'assessment':              ' '.join(assessment_parts),
-        'watch_list':              watch_items[:5],
+        'assessment':              assessment,
+        'assessment_line':         row['label'] if row else '',
+        'watch_list':              list(WATCH_LIST),
         'nato_cohesion_risk':      nato_cohesion_risk,
         'russia_exploiting':       russia_exploiting,
         'alliance_fracture_risk':  alliance_fracture_risk,
         'generated_at':            datetime.now(timezone.utc).isoformat(),
         'confidence_note': (
-            'Greenland assessment generated from open-source signal data. '
-            'Not a prediction. Analytical estimates only -- verify through official channels. '
-            'Russia GIUK/SSBN context reflects publicly documented strategic geography. '
-            'Historical pattern matching is illustrative, not deterministic.'
+            'This text comes from public news reports. It is not a forecast. A line needs two outlets before we treat it as confirmed.'
         ),
     }
 
@@ -779,9 +656,7 @@ RUMINT_EXPANSION_KEYWORDS = [
     'greenland part of the us', 'make greenland american',
     'annex greenland', 'greenland annexation', 'we need greenland',
     'we want greenland', 'greenland national security',
-    'greenland for national security', 'greenland deal',
-    'trump greenland', 'trump wants greenland', 'white house greenland',
-    'manifest destiny',
+    'greenland for national security', 'trump wants greenland',
 ]
 
 # ACTIVE layer -- concrete MOVE-RUMORS (a step past interest, still pre-fact)
@@ -797,7 +672,7 @@ RUMINT_TARGETS = [
     'military buildup greenland', 'us base greenland', 'us military buildup',
     'sell greenland', 'selling greenland', 'denmark sell greenland',
     'greenland sale', 'greenland for sale', 'us offer greenland',
-    'greenland offer', 'greenland referendum', 'greenland independence vote',
+    'greenland offer',
 ]
 
 # CORROBORATED layer -- announcement-grade fact-claims
@@ -820,26 +695,22 @@ RUMINT_FRAMING_FLOOR = 2   # distinct interest-framing terms below which we stay
 
 # --- GENERIC (portable across RUMINT-enabled countries; gate tuned for inverted model) ---
 def _check_keywords(scan_data, keywords):
-    """Match keywords against the RUMINT corpus (articles + telegram + reddit).
-    Greenland articles carry a pre-lowercased 'body' (title+desc). URL slugs are
-    de-hyphenated so multi-word keywords match headline slugs."""
+    """How many of these phrases stand in a HEADLINE that names Greenland.
+
+    Dec 31 2026: it used to search every article, link and Telegram post joined into
+    one text, so "nuuk talks" from one story and "greenland deal" (the signed pact)
+    from another lit a rumor that no one had reported.
+    """
     if not keywords:
         return 0
-    corpus_parts = []
-    for art in (scan_data.get('rumint_articles') or []):
-        corpus_parts.append((art.get('body') or '').lower())
-        corpus_parts.append((art.get('title') or '').lower())
-        _url = (art.get('url') or art.get('link') or '').lower()
-        if _url:
-            corpus_parts.append(_url.replace('-', ' ').replace('_', ' ').replace('/', ' '))
-    for msg in (scan_data.get('rumint_telegram') or []):
-        corpus_parts.append((msg.get('title') or msg.get('text') or msg.get('message') or '').lower())
-    for sig in (scan_data.get('rumint_reddit') or []):
-        corpus_parts.append((sig.get('text') or sig.get('title') or '').lower())
-    corpus = ' | '.join(corpus_parts)
-    if not corpus:
-        return 0
-    return sum(1 for kw in keywords if kw.lower() in corpus)
+    import evidence_rules as _er
+    heads = [_er.headline_of(a).lower() for a in (scan_data.get('rumint_articles') or [])]
+    heads += [_er.headline_of({'title': m.get('title') or ''}).lower() for m in (scan_data.get('rumint_telegram') or [])]
+    heads = [h for h in heads if _GREENLAND_RX.search(h)]
+    return sum(1 for kw in keywords if any(_er.phrase_in(kw.lower(), h) for h in heads))
+
+
+_GREENLAND_RX = re.compile(r'greenland|gr\u00f8nland|nuuk|pituffik|kalaallit', re.I)
 
 
 def _count_terms_in_reception(scan_data, keywords, venues):
@@ -866,11 +737,8 @@ def _band_rumint(framing, specificity, reception, corroboration, subject):
     when interest-framing is below the floor."""
     if corroboration >= 1:
         band, label = 'corroborated', 'Corroborated'
-        driver = (subject + ' has reached announcement-grade language in the corpus '
-                  '(accession / sale / military-action claims) -- the trial balloon '
-                  'has hardened into reported fact-claims. Consistent with concept-'
-                  'seeding that has crystallized; verify against primary sources, and '
-                  'the reader completes the inference.')
+        driver = ('Headlines say that a sale, a transfer or a seizure of Greenland has happened. '
+                  'Check it against the governments before you repeat it.')
         return {'active': True, 'band': band, 'label': label, 'driver': driver,
                 'framing': framing, 'specificity': specificity,
                 'reception': reception, 'corroboration': corroboration}
@@ -879,20 +747,15 @@ def _band_rumint(framing, specificity, reception, corroboration, subject):
     # US presence at Pituffik/Thule does not false-positive on its own.
     if framing >= 1 and (specificity >= 1 or reception >= 1):
         band, label = 'active', 'Active'
-        echo = ' and echoing in public forums' if reception >= 1 else ''
-        driver = (subject + ' has moved past interest to concrete move-rumors '
-                  '(leaked talks, principal visits, or military signaling)' + echo
-                  + ' -- a trial balloon in flight. Consistent with behavior that '
-                  'historically precedes a posture shift; reader completes the inference.')
+        driver = ('Headlines carry rumors of a US step on Greenland, such as secret talks, a visit or a troop move. '
+                  'No government has confirmed them.')
         return {'active': True, 'band': band, 'label': label, 'driver': driver,
                 'framing': framing, 'specificity': specificity,
                 'reception': reception, 'corroboration': corroboration}
     # Watch: interest-framing density, no concrete move yet.
     if framing >= RUMINT_FRAMING_FLOOR:
         band, label = 'watch', 'Watch'
-        driver = (subject + ' is present as interest / intent rhetoric but no concrete '
-                  'move-rumor yet. Baseline concept-seeding; watching for escalation to '
-                  'leaked talks, principal visits, or military signaling.')
+        driver = ('Headlines say that the US wants Greenland. None of them reports a step toward it.')
         return {'active': True, 'band': band, 'label': label, 'driver': driver,
                 'framing': framing, 'specificity': specificity,
                 'reception': reception, 'corroboration': corroboration}
@@ -915,6 +778,13 @@ def _score_rumint(scan_data):
     return _band_rumint(framing, specificity, reception, corroboration, RUMINT_SUBJECT)
 
 
+def _hub_note(scan_data, line_id, quiet):
+    """A hub's note names its event: the headline of that line, or that there is none."""
+    row = _lit(scan_data.get('statement_lines'), line_id)
+    it = ((row or {}).get('items') or [{}])[0]
+    return f"\u201c{it['title']}\u201d ({it['outlet']})" if it.get('title') else quiet
+
+
 def interpret_signals(scan_data):
     """
     Main entry point. Called from rhetoric_tracker_greenland.py with full scan_data.
@@ -931,25 +801,22 @@ def interpret_signals(scan_data):
 
         actors = scan_data.get('actors', {}) or {}
         lv = {k: (v or {}).get('level', 0) for k, v in actors.items()}
-        top_indicator = _top_indicator(lv, red_lines, agreement, health)
+        top_indicator = _top_indicator(lv, red_lines, agreement, health, scan_data.get('statement_lines'))
 
-        # So What: the agreement thread + thin read, prepended to the situation.
+        # So What: the thin-read warning first, the pact last.
         so_what['agreement'] = agreement['read']
-        so_what['situation'] = (('THIN READ -- under-read scan (' + health['reason'] + '); quiet lines may be unread. ')
-                                if health['thin'] else '') + agreement['read'] + ' ' + so_what.get('situation', '')
-        if health['thin']:
-            so_what['scenario'] = 'THIN READ -- ' + so_what.get('scenario', '')
+        so_what['situation'] = (('We read few reports in this scan, so a quiet line may be unread and not calm. '
+                                 if health['thin'] else '') + so_what.get('situation', '') + ' ' + agreement['read'])
 
         breached = [r for r in red_lines if r['status'] == 'BREACHED']
         approaching = [r for r in red_lines if r['status'] == 'APPROACHING']
         spokes = {
             'us': {'level': min(4, lv.get('us_pressure', 0)), 'node_class': 'inbound_target',
-                   'note': agreement['read'] if lv.get('us_pressure', 0) < 2 else
-                   f"US pressure L{lv.get('us_pressure', 0)}; agreement {agreement['status']}"},
+                   'note': (scan_data.get('statement_lines') or {}).get('lead') or agreement['read']},
             'russia': {'level': min(4, lv.get('russia_arctic', 0)), 'node_class': 'inbound_target',
-                       'note': f"Russian Arctic posture L{lv.get('russia_arctic', 0)}"},
+                       'note': _hub_note(scan_data, 'russia', 'No two outlets report a new Russian statement or move on Greenland this week.')},
             'china': {'level': min(2, lv.get('china_observer', 0)), 'node_class': 'resource_interest',
-                      'note': 'Chinese Arctic / minerals interest (now screened out by the agreement)'},
+                      'note': _hub_note(scan_data, 'china', 'No two outlets report news on China and Greenland this week. The 2026 pact lets Denmark screen Chinese investors.')},
         }
         return {
             'so_what': so_what,
@@ -1250,14 +1117,14 @@ def build_top_signals(scan_data):
         signals.append({
             'priority': 8, 'category': 'agreement_strain', 'theatre': 'greenland', 'level': max(theatre_level, 2),
             'icon': '📜', 'color': '#f59e0b',
-            'short_text': f'{GREENLAND_FLAG} GREENLAND: Defence agreement under strain',
+            'short_text': f'{GREENLAND_FLAG} GREENLAND: The 2026 defense pact is under strain',
             'long_text': 'GREENLAND: ' + (ag.get('read') or ''),
         })
     elif ag.get('status') == 'holding':
         signals.append({
             'priority': 4, 'category': 'agreement_holding', 'theatre': 'greenland', 'level': theatre_level,
             'icon': '📜', 'color': '#10b981',
-            'short_text': f'{GREENLAND_FLAG} GREENLAND: Negotiated track holding',
+            'short_text': f'{GREENLAND_FLAG} GREENLAND: The 2026 defense pact holds',
             'long_text': 'GREENLAND: ' + (ag.get('read') or ''),
         })
 
