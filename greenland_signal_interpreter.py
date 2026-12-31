@@ -816,7 +816,7 @@ def interpret_signals(scan_data):
             'russia': {'level': min(4, lv.get('russia_arctic', 0)), 'node_class': 'inbound_target',
                        'note': _hub_note(scan_data, 'russia', 'No two outlets report a new Russian statement or move on Greenland this week.')},
             'china': {'level': min(2, lv.get('china_observer', 0)), 'node_class': 'resource_interest',
-                      'note': _hub_note(scan_data, 'china', 'No two outlets report news on China and Greenland this week. The 2026 pact lets Denmark screen Chinese investors.')},
+                      'note': _hub_note(scan_data, 'china', 'No two outlets report a new Chinese statement or move on Greenland this week. The 2026 pact lets Denmark screen Chinese investors.')},
         }
         return {
             'so_what': so_what,

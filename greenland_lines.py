@@ -152,6 +152,9 @@ MINERALS = _rx(r"\b(?:rare[- ]earths?|minerals?|(?<!is )(?<!is now )mines?|minin
                r"sj[æe]ldne jordarter|minedrift|oil and gas|oil exploration|drilling)\b")
 RUSSIA = _rx(r"\b(?:russian?s?|kremlin|putin\w*|moscow|peskov|lavrov|medvedev|zakharova|rusland\w*|russisk\w*|moskva|northern fleet|nordfl[åa]den)\b")
 CHINA = _rx(r"\b(?:china\w*|chinese|beijing|xi jinping|kina\w*|kinesisk\w*)\b")
+# "Greenland Mines urges buyers to lock in non-Chinese supply" is a company's sales pitch, not Beijing's words.
+_CN = r"(?:china(?:'s)?|chinese|beijing(?:'s)?|xi jinping|kina|kinesisk\w*)"
+CHINA_ACTS = _rx(r"(?:^\W*%s\b(?!-)|(?<!non-)\b%s\b(?: \w+){0,4}? (?:says?|said|warns?|urges?|calls?|accuses?|rejects?|denies|slams?|condemns?|responds?|tells?|wants?|seeks?|eyes|bids?|invests?|buys?|offers?|signs?|sends?|plans?|siger|advarer)\b)" % (_CN, _CN))
 DANES_ON_CUBA = _rx(r"\b(?:%s|%s)\b" % (_CPH, r"greenland\w*|naalakkersuisut|nuuk|egede|gr[øo]nl[aæ]nd\w*"))
 _HOME_NEWS = _rx(r"\b(?:cop|police|football|handball|weather|storm|recipe|cruise|tourism|eclipse|shares|stocks?|snapchat)\b")
 
@@ -213,7 +216,7 @@ def read_headline(head):
         out.add('minerals')
     if RUSSIA.search(plain) and not past and not asks:
         out.add('russia')
-    if CHINA.search(plain) and not past and not asks:
+    if CHINA.search(plain) and CHINA_ACTS.search(plain) and not past and not asks:
         out.add('china')
     return out
 
@@ -400,7 +403,7 @@ def _line(result, i):
 
 
 # A headline that insults, or that a reader could not repeat at work, is never quoted.
-_LOUD = _rx(r"\*\*|\b(?:mad|insane|clueless\w*|rambling|slurs?|meltdown|unhinged|emperor|idiot\w*|dementia)\b|!")
+_LOUD = _rx(r"\*\*|\b(?:mad|insane|clueless\w*|rambling|slurs?|meltdown|unhinged|emperor|idiot\w*|dementia|boast\w*|brag\w*|crooks)\b|!")
 
 
 _HOME_VOICE = _rx(r"^\W*(?:%s|%s)\b" % (_CPH, _NUUK))

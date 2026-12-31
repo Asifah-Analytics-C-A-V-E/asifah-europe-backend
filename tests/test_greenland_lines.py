@@ -243,6 +243,15 @@ HEADLINES = [
     ('us_offer', "What are the details of Trump's new Greenland 'deal'? And why did he back down from acquiring the whole Arctic island?", 0),
     ('us_trade', "What are the details of Trump's new Greenland 'deal'? And why did he back down from acquiring the whole Arctic island?", 0),
     ('us_trade', 'Trump told Danish leader he wants Greenland, officials say', 0),
+    # The first live scan, Dec 31: a mining firm's press release lit the China line.
+    ('china', 'Greenland Mines Calls on Chipmakers to Back New Rare Earth Supply Amid China Export Concerns', 0),
+    ('china', 'Greenland Mines Urges Chipmakers to Lock In Non-Chinese Rare Earth Supply as GRML Slips', 0),
+    ('china', 'Greenland Mines Urges Chipmakers to Qualify Non-China Rare Earth Sources and Finance New Supply Projects', 0),
+    ('minerals', 'Greenland Mines Urges Chipmakers to Lock In Non-Chinese Rare Earth Supply as GRML Slips', 1),
+    ('china', "China says US shouldn't use other countries as a 'pretext' to pursue its interests in Greenland", 1),
+    ('china', 'Beijing warns US over Greenland bases', 1),
+    ('china', 'Chinese state firm bids for Greenland airport work', 1),
+    ('china', 'Greenland: China rejects US claims about its Arctic plans', 1),
 ]
 
 NOW = datetime(2026, 12, 31, 16, tzinfo=timezone.utc)
