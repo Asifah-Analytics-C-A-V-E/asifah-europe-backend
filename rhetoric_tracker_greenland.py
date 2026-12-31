@@ -132,9 +132,9 @@ _rhetoric_lock    = threading.Lock()
 # ESCALATION LEVELS
 # ============================================
 ESCALATION_LEVELS = {
-    0: {'label': 'Baseline',       'color': '#6b7280', 'description': 'No US claim on Greenland is confirmed this week'},
-    1: {'label': 'Rhetoric',       'color': '#3b82f6', 'description': 'One US claim or offer, reported by two outlets'},
-    2: {'label': 'Pressure',       'color': '#f59e0b', 'description': 'Two or more US claims, and Greenland, Denmark or an ally says no'},
+    0: {'label': 'Baseline',       'color': '#6b7280', 'description': 'No US claim on Greenland is confirmed in 30 days'},
+    1: {'label': 'Rhetoric',       'color': '#3b82f6', 'description': 'One US claim in 30 days, or an offer to buy'},
+    2: {'label': 'Pressure',       'color': '#f59e0b', 'description': 'Two or more US claims in 30 days, and Greenland, Denmark or an ally says no'},
     3: {'label': 'Crisis',         'color': '#f97316', 'description': 'The US threatens force, seizure or tariffs. Words stop here'},
     4: {'label': 'Confrontation',  'color': '#ef4444', 'description': 'The US acts: it takes ground, tariffs take effect, or Denmark calls in NATO'},
     5: {'label': 'Rupture',        'color': '#dc2626', 'description': 'US and allied forces fight over Greenland, or the US holds it by force'},
@@ -891,11 +891,17 @@ def run_greenland_rhetoric_scan(days=5):
     # Dec 31 2026: the US, Greenland and Denmark levels come from what was said, on two
     # outlets, one statement counted once (greenland_lines.levels). Russia and China keep
     # their phrases. Words stop at L3; L4 needs an act (greenland_lines.acts).
-    _said, _act = {}, None
+    _said, _act, _claims = {}, None, None
     try:
         import greenland_lines
         _act = greenland_lines.acts(articles)
-        _said = greenland_lines.apply_levels(actor_scores, greenland_lines.read(articles), ESCALATION_LEVELS, act=_act)
+        _week = greenland_lines.read(articles)
+        _saved = _redis_get(greenland_lines.CLAIMS_KEY)
+        if not isinstance(_saved, list):      # a lost read must not empty the list: the last scan carries a copy
+            _saved = ((_redis_get(RHETORIC_CACHE_KEY) or {}).get('statement_lines') or {}).get('claims')
+        _claims = greenland_lines.remember(_week, _saved)
+        _redis_set(greenland_lines.CLAIMS_KEY, _claims, ttl=60 * 86400)
+        _said = greenland_lines.apply_levels(actor_scores, _week, ESCALATION_LEVELS, act=_act, claims=_claims)
     except Exception as _lv_err:
         print(f'[Greenland Rhetoric] statement levels skipped: {str(_lv_err)[:80]}')
 
@@ -956,7 +962,7 @@ def run_greenland_rhetoric_scan(days=5):
     # for the page only: no fetch, no level, no score. The interpreter quotes it.
     try:
         import greenland_lines
-        greenland_lines.attach(result, articles)
+        greenland_lines.attach(result, articles, claims=_claims)
     except Exception as _gl_err:
         print(f'[Greenland Rhetoric] statement lines skipped: {str(_gl_err)[:80]}')
 

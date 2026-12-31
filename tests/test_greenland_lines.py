@@ -345,6 +345,27 @@ def main():
                  'US annexes Greenland, tears up agreement', 'US invades Greenland overnight', 'Denmark invokes Article 4 over Greenland', 'US annexes Greenland', 'American forces occupy Nuuk in Greenland'):
         check('headline an act: ' + head, G.is_act(head), True)
 
+    # Claims count for 30 days.
+    def at(day, month=1, year=2027):
+        return datetime(year, month, day, 16, tzinfo=timezone.utc)
+    saved = G.remember(G.read(WEEK, now=NOW), None, now=NOW)
+    check('the three December claims are remembered', [G.claim_day(c) for c in saved], ['December 15', 'December 24', 'December 29'])
+    check('the same claim is not saved twice', len(G.remember(G.read(WEEK, now=NOW), saved, now=NOW)), 3)
+    quiet = lambda d: G.levels(G.read([], now=d), claims=G.remember(G.read([], now=d), saved, now=d))['us_pressure']
+    check('January 2, no new claim: L2 stays', quiet(at(2)), 2)
+    check('January 22: L2 stays', quiet(at(22)), 2)
+    check('January 25: one claim left, L1', quiet(at(25)), 1)
+    check('January 30: 30 quiet days, L0', quiet(at(30)), 0)
+    new = [art('Trump says Greenland is ours', 'Reuters', 31, 13), art("Trump: We have total control of Greenland", 'BBC', 31, 14)]
+    late = [{**x, 'published': '2027-01-20T13:00:00+00:00'} for x in new]
+    check('a new claim on January 20 is added', len(G.remember(G.read(late, now=at(20)), saved, now=at(20))), 3)
+    check('and L2 lasts past January 25', G.levels(G.read([], now=at(26)), claims=G.remember(G.read(late, now=at(26)), saved, now=at(26)))['us_pressure'], 2)
+    never = [{**c, 'answered': False} for c in saved]
+    check('claims that nobody answers stay at L1', G.levels(G.read([], now=at(2)), claims=never)['us_pressure'], 1)
+    check('a broken saved list is not an error', isinstance(G.remember(G.read([], now=NOW), ['x', {'first': 'bad'}], now=NOW), list), True)
+    held = G.attach({}, [], now=at(5), claims=G.remember(G.read([], now=at(5)), saved, now=at(5)))['statement_lines']
+    check('a quiet week says why the level holds', held['read'].startswith('The level counts US claims for 30 days.'), True)
+
     # Two stories must not add up to a rumor that neither of them reports.
     heads = lambda *t: {'rumint_articles': [art(x, 'Reuters', 30) for x in t]}
     check('no rumor from two unrelated stories', I._score_rumint(heads('Greenland deal takes effect soon', 'Nuuk talks on fishing quotas end'))['band'], 'off')

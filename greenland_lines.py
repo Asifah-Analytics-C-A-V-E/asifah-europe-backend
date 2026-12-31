@@ -385,7 +385,7 @@ def read(articles, now=None):
                'all': st, 'items': [{k: v for k, v in s.items() if not k.startswith('_')} for s in best[:SHOWN]]}
         if i == 'us_claim':
             said = [g for g in _statements([s for s in st if _SAYS_IT.search(s['title'])]) if len({s['_o'] for s in g}) >= 2]
-            row['statements'] = [{'first_reported': g[0]['published'], 'day': _day(g[0]['_t'] - _US_EAST), 'outlets': len({s['_o'] for s in g})} for g in said]
+            row['statements'] = [{'first_reported': g[0]['published'], 'last_reported': g[-1]['published'], 'day': _day(g[0]['_t'] - _US_EAST), 'outlets': len({s['_o'] for s in g})} for g in said]
         out.append(row)
     order = {'lit': 0, 'watch': 1, 'quiet': 2}
     rank = {i: n for n, (i, *_r) in enumerate(LINES)}
@@ -480,19 +480,25 @@ def public(r):
     return {**r, 'lines': [{k: v for k, v in row.items() if k != 'all'} for row in r['lines']]}
 
 
-def attach(result, articles, now=None):
+def attach(result, articles, now=None, claims=None):
     """Add statement_lines to a scan. The words only: the level rule is apply_levels. Never raises."""
     try:
-        result['statement_lines'] = public(read(articles, now=now))
+        lines = public(read(articles, now=now))
+        why = standing(claims, _line(lines, 'us_claim')['state'] != 'lit')
+        lines.update({'claim_days': CLAIM_DAYS, 'claims': claims or [], 'standing': why})
+        if why:
+            lines['read'] = why + ' ' + lines['read']
+        result['statement_lines'] = lines
     except Exception as e:
         print('[Greenland lines] skipped: %s' % str(e)[:120])
     return result
 
 
 # ── The level rule (Dec 31 2026) ────────────────────────────────────────
-#   L0  no US claim on two outlets this week
-#   L1  one claim, or an offer to buy
-#   L2  two or more separate claims, and Nuuk, Copenhagen or an ally says no in public
+# Claims count for CLAIM_DAYS, threats and acts for the week of the scan.
+#   L0  no US claim on two outlets in 30 days
+#   L1  one claim in 30 days, or an offer to buy this week
+#   L2  two or more separate claims in 30 days, and Nuuk, Copenhagen or an ally says no in public
 #   L3  a threat of force, seizure or tariffs. Words stop here.
 #   L4  an act on two outlets: US forces take ground, tariffs over Greenland take
 #       effect, or Denmark calls in NATO under Article 4 or 5
@@ -545,17 +551,73 @@ def _voices(row, rx):
     return len({s['_o'] for s in st if not s['_social'] and s['_o'] not in ('', 'unknown')})
 
 
-def levels(result, act=None):
+CLAIM_DAYS = 30
+CLAIMS_KEY = 'greenland:us_claims'
+# The claims of December 2026, read at the sources on December 31. They start the list,
+# so the count is right from the first scan. Each was answered with a public no.
+FIRST_CLAIMS = [
+    {'first': '2026-12-15T18:00:00+00:00', 'last': '2026-12-16T18:00:00+00:00', 'answered': True, 'outlets': 2,
+     'title': 'Trump Says \u201cWe Have Greenland Now. Forever\u201d', 'outlet': '2paragraphs',
+     'url': 'https://2paragraphs.com/2026/12/trump-says-we-have-greenland-now-forever-greenlands-prime-minister-not-now-and-not-forever/'},
+    {'first': '2026-12-24T23:53:00+00:00', 'last': '2026-12-26T00:00:00+00:00', 'answered': True, 'outlets': 9,
+     'title': 'Trump claims Greenland deal gives US \u2018total control\u2019', 'outlet': 'The Express Tribune',
+     'url': 'https://tribune.com.pk/story/2647369/trump-claims-greenland-deal-gives-us-total-control'},
+    {'first': '2026-12-30T01:36:00+00:00', 'last': '2026-12-31T15:15:00+00:00', 'answered': True, 'outlets': 3,
+     'title': 'Trump repeats false claim that US owns Greenland', 'outlet': 'The Independent', 'url': ''},
+]
+
+
+def remember(result, stored, now=None):
+    """The claims of the last CLAIM_DAYS: the saved list plus this scan's. Pure.
+    A claim within STATEMENT_GAP_HOURS of a saved one is the same claim."""
+    now = now or datetime.now(timezone.utc)
+    gap, kept = timedelta(hours=STATEMENT_GAP_HOURS), []
+    for c in (stored if isinstance(stored, list) else FIRST_CLAIMS):
+        if isinstance(c, dict) and _when({'published': c.get('first')}) and _when({'published': c.get('last')}):
+            kept.append(dict(c))
+    claim, push = _line(result, 'us_claim'), _line(result, 'pushback')
+    answered = push['state'] == 'lit'
+    for s in claim.get('statements') or []:
+        a, b = _when({'published': s['first_reported']}), _when({'published': s.get('last_reported') or s['first_reported']})
+        same = next((c for c in kept if a <= _when({'published': c['last']}) + gap and b >= _when({'published': c['first']}) - gap), None)
+        if same:
+            same.update({'first': min(a, _when({'published': same['first']})).isoformat(), 'last': max(b, _when({'published': same['last']})).isoformat(),
+                         'outlets': max(int(same.get('outlets') or 0), s['outlets']), 'answered': bool(same.get('answered')) or answered})
+        else:
+            best = (_best('us_claim', [x for x in claim.get('all') or [] if x['_t'] and a <= x['_t'] <= b]) or [{}])[0]
+            kept.append({'first': a.isoformat(), 'last': b.isoformat(), 'outlets': s['outlets'], 'answered': answered,
+                         'title': best.get('title') or '', 'outlet': best.get('outlet') or '', 'url': best.get('url') or ''})
+    kept = [c for c in kept if now - timedelta(days=CLAIM_DAYS) <= _when({'published': c['first']}) <= now + timedelta(days=1)]
+    return sorted(kept, key=lambda c: c['first'])
+
+
+def claim_day(c):
+    return _day(_when({'published': c['first']}) - _US_EAST)
+
+
+def standing(claims, week_is_quiet):
+    """The sentence that says why the level stays up when the week itself is quiet."""
+    if not claims or not week_is_quiet:
+        return ''
+    days = _join([claim_day(c) for c in claims])
+    if len(claims) >= 2:
+        return 'The level counts US claims for %d days. The last ones were on %s, and Greenland, Denmark or an ally said no.' % (CLAIM_DAYS, days)
+    return 'The level counts US claims for %d days. The last one was on %s.' % (CLAIM_DAYS, days)
+
+
+def levels(result, act=None, claims=None):
     """-> {actor: level} for the week, from the lines.
-    US        1 = one claim or an offer to buy on two outlets; 2 = two or more separate
-              claims that Nuuk, Copenhagen or an ally rejects in public;
+    US        1 = one claim in 30 days or an offer to buy on two outlets; 2 = two or
+              more separate claims in 30 days that Nuuk, Copenhagen or an ally rejects in public;
               3 = a threat of force, seizure or tariffs over Greenland
     Greenland, Denmark   1 = it answers on two outlets; 2 = it answers a US level of 2
               or more; Denmark also 1 for a defense step"""
     lit = {r['id'] for r in result['lines'] if r['state'] == 'lit'}
     claim, push = _line(result, 'us_claim'), _line(result, 'pushback')
-    n = len(claim.get('statements') or [])
-    us = 4 if act else 3 if lit & {'us_force', 'us_trade'} else 2 if n >= 2 and 'pushback' in lit else 1 if lit & {'us_claim', 'us_offer'} else 0
+    if claims is None:
+        claims = [{'answered': push['state'] == 'lit'} for _ in claim.get('statements') or []]
+    n, answered = len(claims), push['state'] == 'lit' or any(c.get('answered') for c in claims)
+    us = 4 if act else 3 if lit & {'us_force', 'us_trade'} else 2 if n >= 2 and answered else 1 if n or lit & {'us_claim', 'us_offer'} else 0
     out = {'us_pressure': us}
     for actor, rx in (('greenland_inuit', _NUUK_RX), ('denmark_nato', _DANE_RX)):
         answers = _voices(push, rx) >= 2
@@ -565,14 +627,17 @@ def levels(result, act=None):
     return out
 
 
-def apply_levels(actor_scores, result, ladder, act=None):
+def apply_levels(actor_scores, result, ladder, act=None, claims=None):
     """Put the levels on the actor cards. The phrase count stays as phrase_level."""
-    lv = levels(result, act)
+    lv = levels(result, act, claims)
     lit = lambda i: next((r for r in result['lines'] if r['id'] == i and r['state'] == 'lit'), None)
     push = lit('pushback')
     story = {'us_pressure': next((_best(r['id'], r['all']) for r in map(lit, ('us_force', 'us_trade', 'us_claim', 'us_offer')) if r), []),
              'greenland_inuit': _best('pushback', [s for s in (push or {}).get('all') or [] if _NUUK_RX.search(s['title'])]),
              'denmark_nato': _best('pushback', [s for s in (push or {}).get('all') or [] if _DANE_RX.search(s['title'])]) or _best('defense', (lit('defense') or {}).get('all') or [])}
+    if not story['us_pressure'] and claims:      # a quiet week inside the 30 days: show the claims that hold the level
+        story['us_pressure'] = [{'title': c['title'], 'url': c.get('url') or '', 'published': c['first'], 'outlet': c.get('outlet') or ''}
+                                for c in reversed(claims) if c.get('title')]
     for actor, level in lv.items():
         a = actor_scores.get(actor)
         if not a:
