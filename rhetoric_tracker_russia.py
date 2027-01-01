@@ -118,7 +118,7 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
 
-from europe_feeds import gnews_url, fetch_rss_items, user_agent
+from europe_feeds import gnews_url, fetch_rss_items, one_name, user_agent
 import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 
 try:
@@ -1524,9 +1524,10 @@ RSS_SOURCES = {
         'note': 'Norwegian Arctic reporting -- Svalbard, Russia Arctic military',
     },
     # ── Broader European / NATO ──
-    'politico_eu': {
-        'url': 'https://www.politico.eu/feed/',
-        'name': 'Politico EU',
+    # Jan 1 2027: Politico Europe refuses this server (HTTP 403 on every scan since Dec 23); Euronews instead
+    'euronews': {
+        'url': 'https://www.euronews.com/rss',
+        'name': 'Euronews',
         'weight': 0.85,
     },
     'euractiv': {
@@ -2007,6 +2008,7 @@ def _fetch_all_articles():
 
     print(f"[Russia Rhetoric] After dedup: {len(unique)} articles")
     # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique = one_name(unique)
     unique, _recency = _ER.fresh(unique, 'Russia Rhetoric')
     LAST_SENSING['recency'] = _recency
     g = LAST_SENSING.get('gdelt') or {}

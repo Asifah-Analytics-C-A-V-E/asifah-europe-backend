@@ -14,6 +14,8 @@ re-implemented (and Russia / Hungary / the rest can adopt next):
                                   breaker). Returns (items, sensed) -- sensed=False
                                   means we never got to look, not "quiet".
   gnews_url(query, lang)          Google News search URL builder.
+  one_name(articles)              an outlet we read directly keeps one name when
+                                  GDELT brings it too, so it counts once.
   user_agent(tracker)             honest, descriptive UA (browser impersonation
                                   is what Reddit and others 403).
 
@@ -29,7 +31,7 @@ from urllib.parse import quote_plus, urlparse
 
 import requests
 
-FEEDS_VERSION = '1.1.0'   # Dec 24 2026: score_actor(strict=True) and breach_floor(), both opt-in
+FEEDS_VERSION = '1.2.0'   # Jan 1 2027: one_name() | 1.1.0 Dec 24 2026: score_actor(strict=True) and breach_floor(), both opt-in
 
 try:
     from gdelt_gateway import gdelt_fetch_probed as _gw_fetch_probed
@@ -43,6 +45,25 @@ _TAG = re.compile(r'<[^>]+>')
 def user_agent(tracker):
     return (f'AsifahAnalytics-Europe-{tracker}/1.1 '
             f'(OSINT monitoring tool; +https://asifahanalytics.com)')
+
+
+# GDELT names an outlet by its address ('euronews.com') and a direct feed by its
+# name ('Euronews'). Counted apart, one paper would be two outlets.
+_ONE_NAME = {'euronews.com': 'Euronews', 'polsatnews.pl': 'Polsat News'}
+
+
+def one_name(articles):
+    """The same list; each story from an address in _ONE_NAME carries that
+    outlet's name as its source (kept as a dict where the tracker uses one)."""
+    for a in articles or []:
+        try:
+            host = urlparse(str(a.get('url') or a.get('link') or '')).netloc.lower().split(':')[0]
+            name = next((n for h, n in _ONE_NAME.items() if host == h or host.endswith('.' + h)), None)
+            if name:
+                a['source'] = dict(a['source'], name=name) if isinstance(a.get('source'), dict) else name
+        except Exception:
+            continue
+    return articles
 
 
 def gnews_url(query, lang='en'):

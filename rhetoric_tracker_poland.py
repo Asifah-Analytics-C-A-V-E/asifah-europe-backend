@@ -89,10 +89,11 @@ import threading
 import requests
 import feedparser
 import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
+from europe_feeds import one_name   # Jan 1 2027: one outlet, one name
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-TRACKER_VERSION = '1.4.0'   # Dec 24 2026: only this week's news; whole words without the publisher's name; actor volume stops at L2 | 1.3.0 Dec 23 2026: joins the Russia wheel (spoke:russia:poland, gated level) + drones/missiles actor | 1.2.0 Nov 3 2026: co-occurrence matcher + thin-read honesty
+TRACKER_VERSION = '1.5.0'   # Jan 1 2027: Polsat News replaces BBC Europe; Polish headlines read; a refused feed is logged | 1.4.0 Dec 24 2026: only this week's news; whole words without the publisher's name; actor volume stops at L2 | 1.3.0 Dec 23 2026: joins the Russia wheel (spoke:russia:poland, gated level) + drones/missiles actor | 1.2.0 Nov 3 2026: co-occurrence matcher + thin-read honesty
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Poland/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -207,8 +208,17 @@ RSS_FEEDS = [
     ('https://news.google.com/rss/search?q=site:kyivindependent.com&hl=en&gl=US&ceid=US:en',                     'Kyiv Independent',   0.80),
     # Dec 21 2026: RFE/RL answers the server with 429/503 and the old feed id; Google News lane
     ('https://news.google.com/rss/search?q=site:rferl.org+poland&hl=en&gl=US&ceid=US:en', 'RFE/RL',             0.90),
-    ('https://feeds.bbci.co.uk/news/world/europe/rss.xml',    'BBC Europe',         0.80),
+    # Jan 1 2027: BBC Europe gave this page nothing after Nov 24. Polsat News is a
+    # private Polish broadcaster; this is its Poland section, in Polish.
+    ('https://www.polsatnews.pl/rss/polska.xml',              'Polsat News',        0.80),
 ]
+# Feeds written in Polish: read deeper, keep only the subjects this page watches
+# (_POLISH_TOPIC_RX), and file the stories under 'pol'.
+POLISH_FEEDS = ('Polsat News',)
+POLISH_FEED_ITEMS = 50
+# In a Polish newsroom "wojsko" is Poland's own army and "granica" any border, so
+# these stories light only the Russia threads whose words cannot mean home news.
+POLISH_FEED_THREADS = ('kinetic', 'sabotage')
 
 # GDELT: pol = Polish (sourcelang code)
 GDELT_QUERIES = [
@@ -243,6 +253,8 @@ ACTORS = {
             'tomasz siemoniak', 'siemoniak', 'polish ministry of defence',
             'kosiniak-kamysz', 'polish cabinet', 'polish government says',
             'warsaw government', 'polish mfa',
+            # Jan 1 2027: Polish headlines
+            'donalda tuska', 'premier tusk', 'msz', 'sikorskiego',
         ],
     },
     'polish_presidency': {
@@ -253,7 +265,7 @@ ACTORS = {
             'karol nawrocki', 'nawrocki', 'polish president', 'presidential veto poland',
             'president vetoes', 'presidential palace warsaw', 'nawrocki zelensky',
             'stripped honour zelensky', 'order of the white eagle',
-            'prezydent nawrocki',
+            'prezydent nawrocki', 'nawrockiego',
         ],
     },
     'security_services': {
@@ -266,6 +278,7 @@ ACTORS = {
             'polish special services', 'polish intelligence', 'saboteur arrested poland',
             'detained on suspicion of espionage poland', 'spy ring poland',
             'agencja bezpiecze\u0144stwa wewn\u0119trznego',
+            'kontrwywiad', 'stra\u017c graniczna', 'stra\u017cy granicznej',
         ],
     },
     'russian_pressure': {
@@ -278,6 +291,8 @@ ACTORS = {
             'russian disinformation poland', 'doppelganger', 'matryoshka operation',
             'disposable agents', 'russia hybrid war poland', 'moscow poland',
             'russian trolls poland', 'kremlin-linked poland',
+            'dzia\u0142ania rosji', 'rosyjskie s\u0142u\u017cby', 'rosyjskich s\u0142u\u017cb',
+            'rosyjski sabota\u017c', 'rosyjska dywersja', 'wojna hybrydowa',
         ],
     },
     'belarus_vector': {
@@ -288,7 +303,7 @@ ACTORS = {
             'lukashenko', 'belarus border poland', 'belarusian border', 'minsk poland',
             'migrant crisis belarus', 'border tunnel belarus', 'belarusian intelligence',
             'weaponized migration', 'instrumentalized migration',
-            'granica z bia\u0142orusi\u0105',
+            'granica z bia\u0142orusi\u0105', 'granicy z bia\u0142orusi\u0105', '\u0142ukaszenk',
         ],
     },
     'ukraine_relations': {
@@ -317,6 +332,7 @@ ACTORS = {
             'suwalki', 'suwa\u0142ki', 'kaliningrad', 'baltic flank',
             'naruszenie przestrzeni powietrznej', 'przestrze\u0144 powietrzn', 'dron', 'rakieta',
             'zestrzelenie', 'obwód kaliningradzki',
+            'drona', 'drony', 'dronem', 'dron\u00f3w', 'rakiety', 'przestrzeni powietrznej',
         ],
     },
     'nato_anchor': {
@@ -420,18 +436,47 @@ _POLAND_SPOKE_RX = re.compile(
 # with the description for the arrest or breach words. Talk ("warns of
 # sabotage", "will expand drone detection") never counts. Counts of stories
 # still stop at L2; this is the event path. Social posts are not outlets.
-_POLAND_HEAD_RX = re.compile(r'\b(poland|polish|poles|warsaw|gdansk|gda\u0144sk|rzeszow|rzesz\u00f3w|polska|polsk\w*)\b', re.I)
+_POLAND_HEAD_RX = re.compile(r'\b(poland|polish|poles|warsaw|gdansk|gda\u0144sk|rzeszow|rzesz\u00f3w|polska|polsk\w*|polsc\w*)\b', re.I)
 _SABOTAGE_RX = re.compile(r'\b(sabotage\w*|saboteurs?|arson\w*|sabota\w*|dywersj\w*|podpal\w*|'
                           r'diversion(?:ary)? act\w*)\b', re.I)
 _STATE_ACTION_RX = re.compile(r'\b(arrest\w*|detain\w*|detention|charg(?:e|es|ed|ing)|indict\w*|foil\w*|'
                               r'thwart\w*|zatrzym\w*|areszt\w*|zarzut\w*|udaremni\w*)\b', re.I)
-_AIR_OBJECT_RX = re.compile(r'\b(drones?|missiles?|rockets?|balloons?|aircraft|object|dron\w*|rakiet\w*)\b', re.I)
+_AIR_OBJECT_RX = re.compile(r'\b(drones?|missiles?|rockets?|balloons?|aircraft|object|dron\w*|rakiet\w*|'
+                            r'obiekt\w*|balon\w*|pocisk\w*|bezza\u0142ogow\w*)\b', re.I)
 _AIR_BREACH_RX = re.compile(r'\b(violat\w* (?:polish )?airspace|airspace violation\w*|entered (?:polish )?airspace|'
                             r'into (?:polish )?airspace|incursion\w*|crossed into poland|shot down over poland|'
                             r'crashed in poland|fell (?:in|on) poland|landed in poland|naruszeni\w* przestrzeni|'
                             r'wlecia\w*)\b', re.I)
 _WORDS_ONLY_RX = re.compile(r'\b(warns?|warning|threat\w*|could|would|may|might|plans? to|will|expand\w*|'
-                            r'exercise\w*|drills?)\b', re.I)
+                            r'exercise\w*|drills?|'
+                            # Jan 1 2027: the same in Polish
+                            r'ostrzeg\w*|gro[z\u017a]\w*|mo\u017ce|mog\u0105|mog\u0142\w*|m\u00f3g\u0142\w*|'
+                            r'\u0107wicze\w*|przeciwdron\w*|antydron\w*)\b', re.I)
+
+# Jan 1 2027: a Polish newsroom seldom writes "Poland" in a headline about
+# Poland. For its stories the event itself must name the place: POLISH airspace
+# broken, or something that fell, flew in or exploded on Polish ground.
+_POL_BREACH_RX = re.compile(
+    r'(?:narusz\w* (?:\w+ ){0,2}?polsk\w* przestrze\w*|'
+    r'narusz\w* (?:\w+ ){0,2}?przestrze\w* powietrzn\w* (?:polski|rp|rzeczypospolitej)\b|'
+    r'(?:wlecia\w*|wtargn\w*|wdar\w*) (?:\w+ ){0,3}?(?:nad polsk\w*|do polski|(?:w|do) polsk\w* przestrze\w*)|'
+    r'(?:spad\w*|rozbi\w*|eksplodowa\w*|wybuch\w*) (?:\w+ ){0,3}?'
+    r'(?:w polsce|na (?:polsk\w* )?terytorium (?:polski|rp)|na teren\w* polski|nad polsk\w*))', re.I)
+
+# An arson arrest in a Polish feed is usually plain crime. It is an event here
+# only when the story names Russia, Belarus or a foreign service.
+_EAST_RX = re.compile(r'\b(rosj\w*|rosyjsk\w*|bia\u0142oru\w*|kreml\w*|gru|obc\w* wywiad\w*)\b', re.I)
+
+# What a Polish general-news feed must be about before this page keeps the story.
+# Everyday crime, weather, lottery and party news stays out, so a busy feed
+# cannot lift a count. Arson ("podpalenie") and "rakieta" alone are not enough:
+# one is ordinary crime news, the other is also a tennis racket.
+_POLISH_TOPIC_RX = re.compile(
+    r'\b(rosj\w*|rosyjsk\w*|putin\w*|kreml\w*|moskw\w*|bia\u0142oru\w*|\u0142ukaszenk\w*|ukrai\w*|'
+    r'ze\u0142ensk\w*|nato|dron\w*|przestrze\w* powietrzn\w*|sabota\u017c\w*|dywersj\w*|dywersant\w*|'
+    r'szpieg\w*|szpiegostw\w*|kontrwywiad\w*|abw|skw|stra\u017c\w* graniczn\w*|kaliningrad\w*|'
+    r'kr\u00f3lewieck\w*|suwalsk\w*|przesmyk\w*|wojsk\w*|\u017co\u0142nierz\w*|msz|mon|sikorsk\w*|'
+    r'baz\w* usa|dezinformac\w*|hybrydow\w*|wo\u0142y\u0144\w*|wet[oa]|zawetowa\w*)\b', re.I)
 
 
 def _poland_event(articles):
@@ -444,12 +489,18 @@ def _poland_event(articles):
             text = _ER.match_text(a, fields=('description', 'summary'))
         except Exception:
             continue
-        if not head or not _POLAND_HEAD_RX.search(head) or _WORDS_ONLY_RX.search(head):
+        if not head or _WORDS_ONLY_RX.search(head):
+            continue
+        named = bool(_POLAND_HEAD_RX.search(head))
+        # a Polish-language story may name Poland in the event, not the headline
+        in_polish = a.get('lang') == 'pol' and bool(_POL_BREACH_RX.search(text))
+        if not (named or in_polish or a.get('source') in POLISH_FEEDS):
             continue
         kind = None
-        if _SABOTAGE_RX.search(head) and _STATE_ACTION_RX.search(text):
+        if (_SABOTAGE_RX.search(head) and _STATE_ACTION_RX.search(text)
+                and (named or _EAST_RX.search(text))):
             kind = 'sabotage'
-        elif _AIR_OBJECT_RX.search(head) and _AIR_BREACH_RX.search(text):
+        elif _AIR_OBJECT_RX.search(head) and (in_polish or (named and _AIR_BREACH_RX.search(text))):
             kind = 'airspace'
         if not kind:
             continue
@@ -505,11 +556,23 @@ def _write_russia_spoke(result, articles, telegram, bluesky):
         return {}
 
 
+# The answer code of each feed's last read, for feed_health. Until Jan 1 2027 a
+# refusal was dropped here without a word, so a refused feed, a dead one and one
+# with no Poland story all looked the same.
+_RSS_HTTP = {}
+
+
 def _fetch_rss(url, source, weight=0.85, max_items=20):
     out = []
+    polish = source in POLISH_FEEDS
+    if polish:
+        max_items = POLISH_FEED_ITEMS
+    _RSS_HTTP.pop(url, None)
     try:
         r = requests.get(_ER.fresh_url(url), timeout=12, headers=_UA)
+        _RSS_HTTP[url] = r.status_code
         if r.status_code != 200:
+            print(f'[Poland RSS] {source}: HTTP {r.status_code} -- feed not read')
             return out
         feed = feedparser.parse(r.content)
         cutoff = datetime.now(timezone.utc) - timedelta(days=7)
@@ -518,10 +581,12 @@ def _fetch_rss(url, source, weight=0.85, max_items=20):
             desc = (e.get('summary') or e.get('description') or '')[:600]
             if not title:
                 continue
-            # Gate broad feeds (BBC Europe, RFE/RL, Euractiv) to Poland content
-            if source in ('BBC Europe', 'RFE/RL', 'Euractiv', 'Kyiv Independent'):
+            # Gate broad feeds (RFE/RL, Euractiv) to Poland content
+            if source in ('RFE/RL', 'Euractiv', 'Kyiv Independent'):
                 if not _POLAND_GATE.search(title + ' ' + desc):
                     continue
+            if polish and not _POLISH_TOPIC_RX.search(title + ' ' + desc):
+                continue
             pub = None
             try:
                 if e.get('published_parsed'):
@@ -535,6 +600,11 @@ def _fetch_rss(url, source, weight=0.85, max_items=20):
                 'source': source, 'source_type': 'rss', 'weight': weight,
                 'published': pub.isoformat() if pub else None,
             })
+            if polish:
+                # ' - ' inside a headline would be read as the publisher's name
+                out[-1].update(lang='pol', threads_only=POLISH_FEED_THREADS,
+                               title=title.replace(' - ', ' \u2013 '))
+        print(f'[Poland RSS] {source}: {len(out)} kept of {len(feed.entries)}')
     except Exception as e:
         print(f'[Poland RSS] {source}: {str(e)[:70]}')
     return out
@@ -882,6 +952,7 @@ def run_poland_rhetoric_scan(force=False):
     articles = deduped
     # Dec 24 2026: old stories never set a level (recency_gate.py, shared with
     # Africa and Asia). The RSS date check above already did this for RSS.
+    articles = one_name(articles)
     articles, sensing['recency'] = _ER.fresh(articles, 'Poland Rhetoric')
     # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
     try:
@@ -1261,7 +1332,10 @@ try:
                     # Nov 6 2026: an empty result is "reached, nothing kept" -- many
                     # trackers drop off-topic or >7-day-old items on purpose. A feed
                     # that never delivers anything still surfaces as never_worked.
+                    # Jan 1 2027: the answer code goes with it, so a refusal shows
+                    # as a refusal and not as a quiet feed.
                     _fh_record('europe', _url, items=0, label=_label,
+                               http_status=_RSS_HTTP.get(_url),
                                duration_ms=(time.time() - _t0) * 1000)
         except Exception:
             pass

@@ -1,5 +1,6 @@
 """
 direct_feeds_list.py -- Asifah Analytics, Europe backend
+v1.2.0 -- 1 January 2027: Mediapool is out, it refused all six reads (HTTP 403)
 v1.1.0 -- 30 December 2026: outlets that refuse this server are out, others are in their place
 v1.0.0 -- 27 December 2026
 
@@ -47,8 +48,6 @@ FEEDS = {
         'aka': ('unimedia.info',)},
     'novinite': {'name': 'Novinite', 'url': 'https://www.novinite.com/services/news_rdf.php', 'lang': 'en',
         'aka': ('novinite.com', 'Novinite.com', 'Sofia News Agency')},
-    'mediapool': {'name': 'Mediapool', 'url': 'https://www.mediapool.bg/rss', 'lang': 'bg',
-        'aka': ('mediapool.bg',)},
     'chasa24': {'name': '24 Chasa', 'url': 'https://www.24chasa.bg/rss', 'lang': 'bg',
         'aka': ('24chasa.bg', '24 часа')},
     'lsm': {'name': 'LSM', 'url': 'https://eng.lsm.lv/rss/', 'lang': 'en',
@@ -71,7 +70,7 @@ COUNTRIES = {
         'feeds': ['moldova1', 'moldovalive', 'unimedia'],
         'words': ['moldova*', 'moldoven*', 'chișinău', 'chisinau', 'sandu', 'transnistr*', 'tiraspol', 'găgăuzia', 'gagauzia']},
     'bulgaria': {
-        'feeds': ['novinite', 'mediapool', 'chasa24'],
+        'feeds': ['novinite', 'chasa24'],
         'words': ['bulgaria*', 'sofia', 'varna', 'burgas', 'radev', 'lukoil', 'turkstream', 'българ*', 'софия',
                   'варна', 'бургас', 'радев*', 'лукойл']},
     'baltics': {

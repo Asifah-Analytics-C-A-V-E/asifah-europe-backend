@@ -118,6 +118,7 @@ import threading
 import requests
 import feedparser
 import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
+from europe_feeds import one_name   # Jan 1 2027: one outlet, one name
 from datetime import datetime, timezone
 from flask import jsonify, request
 
@@ -192,7 +193,8 @@ RSS_FEEDS = [
     # International coverage (English)
     # Dec 21 2026: Reuters agency feed (404) replaced with Charter 97 English (opposition)
     {'name': 'Charter 97 (EN)',           'url': 'https://charter97.org/en/rss/all/',                   'weight': 0.80, 'language': 'eng'},
-    {'name': 'Politico Europe',           'url': 'https://www.politico.eu/feed/',                          'weight': 0.85, 'language': 'eng'},
+    # Jan 1 2027: Politico Europe refuses this server (HTTP 403 on every scan since Dec 23); Euronews instead
+    {'name': 'Euronews',                  'url': 'https://www.euronews.com/rss',                           'weight': 0.85, 'language': 'eng'},
     {'name': 'Euractiv',                  'url': 'https://www.euractiv.com/feed/',                         'weight': 0.80, 'language': 'eng'},
     # State / regime English (counter-narrative)
     # BROKEN (verified 2026-10-04): HTTP 404. BelTA is the REGIME voice -- see
@@ -800,6 +802,7 @@ def _fetch_all_articles():
             seen.add(u)
             unique.append(a)
     # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique = one_name(unique)
     unique, sensing['recency'] = _ER.fresh(unique, 'Belarus Rhetoric')
 
     sensing['any_sensed'] = bool(

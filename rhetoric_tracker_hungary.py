@@ -561,12 +561,7 @@ RSS_SOURCES = {
         'weight': 0.9,
         'language': 'en',
     },
-    'politico_eu': {
-        'url': 'https://www.politico.eu/feed/',
-        'name': 'POLITICO Europe',
-        'weight': 1.0,
-        'language': 'en',
-    },
+    # Jan 1 2027: Politico Europe removed, it refuses this server (HTTP 403)
     'euractiv': {
         'url': 'https://www.euractiv.com/feed/',
         'name': 'EURACTIV',
