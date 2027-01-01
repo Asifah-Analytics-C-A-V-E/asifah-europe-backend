@@ -160,6 +160,103 @@ check('one outlet twice is one outlet',
       kind(polsat('Dron spadł pod Zamościem', 'Dron naruszył polską przestrzeń powietrzną.'),
            polsat('Dron wleciał nad Polskę', '')), None)
 
+# 5b. A denial is not an event -------------------------------------------------
+# made up, in the words the Polish army and the papers use
+NO = ['Nie było naruszenia polskiej przestrzeni powietrznej, informuje wojsko o dronie',
+      'Dron przy granicy. Nie doszło do naruszenia polskiej przestrzeni powietrznej',
+      'Rosyjski dron nie naruszył polskiej przestrzeni powietrznej',
+      'Wojsko o dronie: nie stwierdzono naruszenia polskiej przestrzeni powietrznej',
+      'Dron nad Bugiem. Naruszenia polskiej przestrzeni powietrznej nie odnotowano',
+      'Wojsko zaprzecza, że dron naruszył polską przestrzeń powietrzną',
+      'Dowództwo dementuje: dron nie wleciał nad Polskę',
+      'Brak naruszenia polskiej przestrzeni powietrznej. Komunikat o dronach',
+      'Drone near border: no violation of Polish airspace, army says',
+      'Russian drone did not enter Polish airspace, military says',
+      'Poland denies drone entered Polish airspace',
+      'No Polish airspace violation after drone alert, army says',
+      'Poland says no evidence that drone entered Polish airspace',
+      "Drone didn't fly into Polish airspace, Warsaw says",
+      'Poland rules out drone incursion after radar alert',
+      'Polish airspace was not violated by drones, army says',
+      'Wojsko: żaden dron nie naruszył polskiej przestrzeni powietrznej',
+      'Żaden z dronów nie wleciał w polską przestrzeń powietrzną',
+      'DORSZ: nie zaobserwowano naruszenia przestrzeni powietrznej RP',
+      'Dron nad Białorusią. Wojsko: nie doszło do naruszenia przestrzeni powietrznej Polski',
+      'Nie ma dowodów na to, że dron naruszył polską przestrzeń powietrzną',
+      'Nie potwierdzono naruszenia polskiej przestrzeni powietrznej przez drona',
+      'Szef MON: drony nie przekroczyły granicy, nie było naruszenia przestrzeni powietrznej',
+      'Nie było wtargnięcia rosyjskiego drona w polską przestrzeń powietrzną',
+      'Nie zarejestrowano żadnego naruszenia polskiej przestrzeni powietrznej. Drony nad Ukrainą',
+      'Polska przestrzeń powietrzna nie została naruszona, drony spadły na Ukrainie',
+      'Wojsko: rakieta nie wleciała w polską przestrzeń powietrzną',
+      'Nieprawdą jest, że dron naruszył polską przestrzeń powietrzną',
+      'No drones entered Polish airspace overnight, army says',
+      'Polish military: no breach of airspace during Russian drone attack on Ukraine',
+      'None of the drones entered Polish airspace, army says',
+      'Polish army says drones did not cross into Poland, no airspace violation',
+      'Poland: no airspace violations recorded during overnight drone attack',
+      'Polish army denies drone incursion',
+      'Reports that drone entered Polish airspace are false, army says',
+      'Poland scrambles jets, no airspace violation reported after drone attack',
+      'Polish airspace not violated during Russian drone strike',
+      'Poland says there was no drone incursion',
+      'Drone did not cross into Poland, says army']
+for t in NO:
+    a = polsat(t) if re.search('[ąćęłńóśźżŚŻ]|Brak', t) else art(t, 'TVP World')
+    check('denial, no event: ' + t, kind(a, dict(a, source='Notes from Poland', url='https://nfp.example/2')), None)
+    check('denial, no thread: ' + t, P._only_denies(a), True)
+YES = ['Dron naruszył polską przestrzeń, nie odnaleziono szczątków',
+       'Dron naruszył polską przestrzeń powietrzną. Nie ma rannych',
+       'Dron nie tylko naruszył polską przestrzeń powietrzną, ale i spadł na dom',
+       'Nie pierwszy dron, który naruszył polską przestrzeń powietrzną',
+       'Wojsko nie zestrzeliło drona, który naruszył polską przestrzeń powietrzną',
+       'Kreml zaprzecza, że dron naruszył polską przestrzeń powietrzną',
+       'Drone entered Polish airspace, no damage found',
+       'No injuries after drone entered Polish airspace',
+       'Not the first drone incursion into Polish airspace this month',
+       'Poland denies shooting down drone that entered Polish airspace',
+       'Russia denies drone entered Polish airspace',
+       'Russian drone did not violate Polish airspace, says Kremlin',
+       'Drone crashed in Poland, army did not detect it',
+       'Nie ma wątpliwości, że rosyjski dron naruszył polską przestrzeń powietrzną',
+       'Nie wiadomo, skąd wleciał dron nad Polskę',
+       'Dron, który naruszył polską przestrzeń powietrzną, nie był uzbrojony',
+       'Dron wleciał nad Polskę, wojsko nie wykryło go na czas',
+       'Rosyjskie drony naruszyły polską przestrzeń powietrzną. Tusk: nie damy się zastraszyć',
+       'Dron naruszył polską przestrzeń powietrzną, nie doszło do wybuchu',
+       'Drone entered Polish airspace, did not explode, army says',
+       'No doubt Russian drone violated Polish airspace, Tusk says',
+       'Drones that entered Polish airspace were not armed',
+       'Drone entered Polish airspace but did not cross into Germany',
+       'Poland does not rule out drone incursion was deliberate',
+       'Poland rejects Russian denial over drone incursion',
+       'Army failed to stop drone that entered Polish airspace',
+       'Drone entered Polish airspace, no evidence of sabotage',
+       'Poland says drone incursion was no accident',
+       'Drone incursion into Poland not an accident, Tusk says',
+       'Poland did not shoot down drone that entered Polish airspace']
+for t in YES:
+    a = polsat(t) if re.search('[ąćęłńóśźż]', t) else art(t, 'TVP World')
+    check('still an event: ' + t, kind(a, dict(a, source='Notes from Poland', url='https://nfp.example/2')), 'airspace')
+    check('still lights a thread: ' + t, P._only_denies(a), False)
+check('the body can deny what the headline leaves open',
+      kind(*[art('Drone alert in eastern Poland', s, 'The army said the drone did not enter Polish airspace.')
+             for s in ('TVP World', 'Notes from Poland')]), None)
+check('a denial in the body of a real event changes nothing',
+      kind(*[art('Drone crashed in Poland', s, 'A second drone did not enter Polish airspace.')
+             for s in ('TVP World', 'Notes from Poland')]), 'airspace')
+for t, want in (('Poland rules out sabotage in rail fire, two people detained', None),
+                ('Poland does not rule out sabotage, two people detained', 'sabotage'),
+                ('Polska: to nie był akt dywersji. Dwie osoby zatrzymane', None),
+                ('Polska prokuratura nie wyklucza dywersji. Dwie osoby zatrzymane', 'sabotage')):
+    check('sabotage: ' + t, kind(*[art(t, s) for s in ('TVP World', 'Notes from Poland')]), want)
+said = []
+P._build_front_spoke, real_spoke = (lambda *a, **k: said.extend(a[2]) or {}), P._build_front_spoke
+P._write_front_spoke, real_write = (lambda s: None), P._write_front_spoke
+P._write_russia_spoke({}, [polsat(NO[2]), polsat(YES[0])], [], [])
+P._build_front_spoke, P._write_front_spoke = real_spoke, real_write
+check('the Russia wheel gets the denial marked', [i.get('threads_only') for i in said], [(), None])
+
 # 6. Poland's own army does not light a Russia thread ----------------------
 home = dict(polsat('Rosyjski dron nad Polską. Wojsko wydało komunikat', 'Służby przy granicy.'),
             threads_only=P.POLISH_FEED_THREADS)

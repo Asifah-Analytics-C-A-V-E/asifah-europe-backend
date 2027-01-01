@@ -463,6 +463,90 @@ _POL_BREACH_RX = re.compile(
     r'(?:spad\w*|rozbi\w*|eksplodowa\w*|wybuch\w*) (?:\w+ ){0,3}?'
     r'(?:w polsce|na (?:polsk\w* )?terytorium (?:polski|rp)|na teren\w* polski|nad polsk\w*))', re.I)
 
+# Jan 1 2027: a denial is not an event. "Nie by\u0142o naruszenia polskiej przestrzeni
+# powietrznej" and "no violation of Polish airspace" hold the same words as the real
+# thing, and the Polish army puts out such notes often. The denied words are taken
+# out, and the event must still be there in what is left: "Dron naruszy\u0142 polsk\u0105
+# przestrze\u0144, nie odnaleziono szcz\u0105tk\u00f3w" keeps it. Only the small words listed
+# here may stand between the "not" and the act, so "no damage after a drone entered"
+# and "not the first drone to enter" are no denials.
+_ACT_PL = (r'(?:narusz\w*|wlecia\w*|wlatywa\w*|wtargn\w*|wdar\w*|przekrocz\w*|spad[\u0142l]\w*|rozbi[\u0142l]\w*|'
+           r'eksplodowa\w*|wybuch\w*|sabota\u017c\w*|dywersj\w*|podpale\w*)')
+_ACT_EN = (r'(?:violat\w*|breach\w*|incursions?|intrusions?|enter(?:s|ed|ing)?|cross(?:es|ed|ing)?|'
+           r'(?:fly|flies|flew|flown|stray\w*|come|came|go|went|gone) (?:into|over)|fell|fall(?:en)?|land(?:ed)?|'
+           r'crash(?:ed)?|sabotage|arson)')
+_DENIED_RX = re.compile(
+    # Polish: nie doszlo do / nie bylo / nie stwierdzono / nie ... naruszyl
+    r'\bnie (?:(?:by\u0142\w*|dosz\u0142o|dochodzi\w*|ma|mia\u0142\w*|mieli\w*|stwierdz\w*|potwierdz\w*|odnotowa\w*|'
+    r'zarejestrowa\w*|zanotowa\w*|zaobserwowa\w*|wykryto|wykry\u0142\w*|nast\u0105pi\u0142\w*|zosta\u0142\w*|jest|to|akt\w*|'
+    r'mowy|to, \u017ce|dron\w*|dowod\w*|informacji|sygna\u0142\w*|\u017cadn\w*|do|o|na|w|si\u0119|\u017ceby|aby|by|polsk\w*|nasz\w*|przestrze\w*|'
+    r'powietrzn\w*|granic\w*) ){0,6}?' + _ACT_PL + r'\b|'
+    r'\b(?:brak|bez) (?:(?:potwierdze\w*|dowod\w*|sygna\u0142\w*|informacji|oznak|\u015blad\w*|o|na|\u017cadn\w*) ){0,3}?'
+    + _ACT_PL + r'\b|'
+    r'\b' + _ACT_PL + r'(?: (?:polsk\w*|nasz\w*|przestrze\w*|powietrzn\w*|granic\w*|rp|polski)){0,4} nie '
+    r'(?:by\u0142o|dosz\u0142o|stwierdz\w*|potwierdz\w*|odnotowa\w*|zarejestrowa\w*|zanotowa\w*|wykryto|nast\u0105pi\u0142\w*|'
+    r'zosta\u0142\w*|mia\u0142\w*)|'
+    # English: no violation of / did not enter / no evidence that a drone entered
+    r"\b(?:no|not|none|never|without|cannot|(?:did|has|have|had|was|were|is|does|do)n['\u2019]?t) "
+    r'(?:(?:evidence|signs?|indications?|proof|confirmation|reports?)(?: of| that)? )?'
+    r'(?:(?:any|an?|the|its|our|single|drones?|missiles?|objects?|russian|polish|airspace|was|were|been|has|have|had|'
+    r'be|by|there|it|act|of|confirm\w*|detect\w*|record\w*|register\w*) ){0,6}?' + _ACT_EN + r'\b|'
+    r'\b(?:airspace|violations?|incursions?|intrusions?)(?: (?:of|in|into|polish|polands?|poland|airspace)){0,3} '
+    r'(?:was|were|is|has been|have been|had been)? ?not (?:been )?(?:violated|breached|entered|confirmed|found|recorded|detected)',
+    re.I)
+# "zaprzecza, ze dron naruszyl", "denies drone entered", "rules out sabotage"; but
+# "nie wyklucza sabotazu" / "does not rule out" is the opposite of a denial.
+_DENIES_RX = re.compile(
+    r"(?<!\bnie )(?<!\bnot )(?<!n't )(?<!n\u2019t )(?<!without )\b"
+    r'(?:zaprzecz\w*|z?dementuj\w*|zdementowa\w*|wyklucz\w*|nieprawd\w*|den(?:y|ies|ied|ying)|rul(?:es?|ed|ing) out|'
+    r'dismiss(?:es|ed)?|refut(?:es?|ed))\b[^.!?;]{0,80}?\b(?:' + _ACT_PL + '|' + _ACT_EN + r')\b|'
+    r'\b(?:reports?|claims?|rumou?rs?)\b[^.!?;]{0,60}?\b' + _ACT_EN + r'\b[^.!?;]{0,60}?'
+    r'\b(?:is|are|was|were) (?:false|untrue|not true|fake|wrong)\b', re.I)
+# the act is told as a fact inside the denial ("denies shooting down the drone
+# that entered"), or the denial is itself rejected
+_STILL_TRUE_RX = re.compile(r'(?:\b(?:that|which|kt\u00f3r\w*)(?: had| has)? \w+|\bafter\b.*|\bpo tym\b.*)$|'
+                            r'\bdenials?\b|\bzaprzecze\w*', re.I)
+# Moscow or Minsk saying "it was not there" settles nothing, so it is no denial here.
+_ACCUSED = (r'(?:russia|moscow|kremlin|putin|peskov|lavrov|zakharova|belarus|minsk|lukashenko|'
+            r'rosja|moskwa|kreml|pieskow|\u0142awrow|zacharowa|bia\u0142oru\u015b|mi\u0144sk|\u0142ukaszenk[aoi])')
+_ACCUSED_BEFORE_RX = re.compile(r'\b' + _ACCUSED + r'\b(?![^.!?;]*\b(?:poland|polish|warsaw|wojsko|polska|army|tusk)\b)'
+                                r'[^.!?;]{0,60}$', re.I)
+_ACCUSED_AFTER_RX = re.compile(r'^[^.!?;]{0,70}?[,\u2013\u2014-]? ?\b(?:says?|said|claims?|insists?|twierdz\w*|m\u00f3wi\w*|'
+                               r'przekonuj\w*|utrzymuj\w*)(?: the)? ' + _ACCUSED + r'\b', re.I)
+
+
+def _without_denials(text):
+    """(text without the acts it denies, True when it denied any)."""
+    denied = [False]
+
+    def cut(m):
+        if (_ACCUSED_BEFORE_RX.search(text[:m.start()]) or _ACCUSED_AFTER_RX.search(text[m.end():])):
+            return m.group(0)
+        if m.re is _DENIES_RX and _STILL_TRUE_RX.search(m.group(0)):
+            return m.group(0)
+        denied[0] = True
+        return ' \u2026 '
+    for rx in (_DENIED_RX, _DENIES_RX):
+        text = rx.sub(cut, text)
+    return text, denied[0]
+
+
+_HAPPENED_RX = re.compile(r'\b(crash\w*|hit|hits|fell|explod\w*|downed|shot down|wreckage|debris|spad\u0142\w*|rozbi\u0142\w*|'
+                          r'eksplodowa\w*|szcz\u0105tk\w*|wrak\w*)\b(?! (?:in|on|over|na|w|nad) (?:ukrain|bia\u0142oru|belarus))', re.I)
+
+
+def _only_denies(item):
+    """True for a story that tells of no act, only that there was none. It lights
+    no Russia thread either: that reader needs just the word "drone"."""
+    head, was = _without_denials(_ER.headline_of(item))
+    text, any_denied = _without_denials(_ER.match_text(item, fields=('description', 'summary', 'text')))
+    if not (was or any_denied):
+        return False
+    if _AIR_BREACH_RX.search(head) or _POL_BREACH_RX.search(head) or _HAPPENED_RX.search(head):
+        return False
+    return was or not (_AIR_BREACH_RX.search(text) or _POL_BREACH_RX.search(text) or _HAPPENED_RX.search(text))
+
+
 # An arson arrest in a Polish feed is usually plain crime. It is an event here
 # only when the story names Russia, Belarus or a foreign service.
 _EAST_RX = re.compile(r'\b(rosj\w*|rosyjsk\w*|bia\u0142oru\w*|kreml\w*|gru|obc\w* wywiad\w*)\b', re.I)
@@ -489,15 +573,16 @@ def _poland_event(articles):
             text = _ER.match_text(a, fields=('description', 'summary'))
         except Exception:
             continue
-        if not head or _WORDS_ONLY_RX.search(head):
+        if not head or _WORDS_ONLY_RX.search(head) or _only_denies(a):
             continue
+        text = _without_denials(text)[0]
         named = bool(_POLAND_HEAD_RX.search(head))
         # a Polish-language story may name Poland in the event, not the headline
         in_polish = a.get('lang') == 'pol' and bool(_POL_BREACH_RX.search(text))
         if not (named or in_polish or a.get('source') in POLISH_FEEDS):
             continue
         kind = None
-        if (_SABOTAGE_RX.search(head) and _STATE_ACTION_RX.search(text)
+        if (_SABOTAGE_RX.search(_without_denials(head)[0]) and _STATE_ACTION_RX.search(text)
                 and (named or _EAST_RX.search(text))):
             kind = 'sabotage'
         elif _AIR_OBJECT_RX.search(head) and (in_polish or (named and _AIR_BREACH_RX.search(text))):
@@ -539,8 +624,11 @@ def _write_russia_spoke(result, articles, telegram, bluesky):
         return {}
     try:
         casualty = result.get('casualty_tripwire') or {}
+        # Jan 1 2027: a story that only denies an incursion still counts as news, but lights no thread
+        items = [dict(i, threads_only=()) if isinstance(i, dict) and _only_denies(i) else i
+                 for i in list(articles or []) + list(telegram or []) + list(bluesky or [])]
         spoke = _build_front_spoke(
-            'poland', 'Poland', list(articles or []) + list(telegram or []) + list(bluesky or []),
+            'poland', 'Poland', items,
             _POLAND_SPOKE_RX, 'inbound_target', _POLAND_RELATIONSHIP, _POLAND_WHY,
             black_swan=bool(casualty.get('black_swan')),
             thin_read=not result.get('any_source_sensed', True),
