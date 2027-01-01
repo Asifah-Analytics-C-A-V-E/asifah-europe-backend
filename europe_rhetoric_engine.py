@@ -64,7 +64,7 @@ try:
 except Exception:
     direct_feeds = None
 
-__version__ = '1.1.2-eu'   # Jan 1 2027: optional story_reader hook (sea mines) | Dec 24 2026: red-line and cooperation labels keep their capitals | Dec 23 2026: spokes carry a sourced headline when one names both sides; optional spoke_builder hook | 1.0.0-eu Nov 4 2026 night
+__version__ = '1.1.2-eu'   # Jan 1 2027: optional story_reader hook (sea mines, ships hit by drones) | Dec 24 2026: red-line and cooperation labels keep their capitals | Dec 23 2026: spokes carry a sourced headline when one names both sides; optional spoke_builder hook | 1.0.0-eu Nov 4 2026 night
 
 try:
     import feedparser
@@ -630,13 +630,19 @@ class CountryRhetoricTracker:
         by_actor = {a: [] for a in self.actors}
         ledgers = {a: TripwireLedger() for a in self.actors}
         sev_of = {}
+        story_reader = None                         # Jan 1 2027: a config may read some stories from the headline
+        if self.c.get('story_reader'):              # story_reader(kept) -> reader(article, fired) -> fired
+            try:
+                story_reader = self.c['story_reader'](kept)
+            except Exception as ex:
+                self.log('story reader skipped: %s' % str(ex)[:80])
         for art in kept:
             for aid in self.classify(art['_text']):
                 by_actor[aid].append(art)
             fired = self.tripwires(art['_text'])
-            if self.c.get('story_reader'):           # Jan 1 2027: a config may read one kind of story from the headline
+            if story_reader:
                 try:
-                    fired = self.c['story_reader'](art, fired)
+                    fired = story_reader(art, fired)
                 except Exception as ex:
                     self.log('story reader skipped: %s' % str(ex)[:80])
             for aid, tw_id, sev in fired:

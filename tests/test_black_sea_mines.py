@@ -311,7 +311,7 @@ def country(mod, heads):
     for f in ('fetch_rss', 'fetch_gdelt', 'fetch_newsapi', 'fetch_social', 'fetch_brave', 'write_spokes'):
         setattr(t, f, lambda *a, **k: [])
     t.c = dict(t.c, spoke_builder=None)
-    t.fetch_google = lambda: arts(heads)
+    t.fetch_google = lambda: [dict(a, feed_type='gdelt') for a in arts(heads)]
     import europe_rhetoric_engine as E
     E.direct_feeds = None
     with contextlib.redirect_stdout(io.StringIO()):

@@ -60,7 +60,8 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 import re
 
 import black_sea_mines
-from europe_rhetoric_engine import CountryRhetoricTracker
+import black_sea_ships
+from europe_rhetoric_engine import CountryRhetoricTracker, outlet_of
 
 VERSION = '1.0.0'
 
@@ -123,13 +124,7 @@ ACTORS = {
                      'naval authority', 'autoritatea navala', 'grain corridor'],
         'requires_any': _RO_CONTEXT,
         'tripwires': [
-            ('ship_struck_romanian_waters', 3, ['ship struck off sulina', 'ships off romania\'s black sea coast',
-                                                'in romanian territorial waters', 'off romania\'s coast',
-                                                'tanker set on fire', 'nava lovita', 'nave lovite',
-                                                'in apele teritoriale ale romaniei', 'drones hit merchant ships',
-                                                'ships in its territorial waters', 'struck ships', 'hit ships',
-                                                'drones hit three merchant ships', 'nave atacate']),
-            # Jan 1 2027: sea mines are read from the headline (black_sea_mines.py, see _mines below)
+            # Jan 1 2027: sea mines and drone hits on ships are read from the headline (see _stories below)
             ('port_struck', 4, ['port of constanta hit', 'constanta port struck', 'portul constanta lovit',
                                 'drone hit the port of']),
         ],
@@ -370,7 +365,19 @@ def _mines(art, fired):
     """Sea mines, read from the headline (black_sea_mines.py). A find stays at L2. A hit ship reads like a ship that
     a drone hits (L3). New mines in Romanian waters read L4. Two outlets are needed for L3 and L4."""
     return black_sea_mines.country_events(art, fired, 'romania', 'black_sea_shipping', {
-        'found': ('sea_mine', 2), 'hit': ('mine_hits_ship', 3), 'laid': ('mines_laid', 4)}, ('ship_struck_romanian_waters',))
+        'found': ('sea_mine', 2), 'hit': ('mine_hits_ship', 3), 'laid': ('mines_laid', 4)}, ())
+
+
+def _stories(kept):
+    """Sea mines and drone hits on ships. A hit on a ship reads L3 with two outlets, as before. A story counts only when
+    it is new: Google News sometimes gives an old story a new date (black_sea_ships.py)."""
+    new = black_sea_ships.new_hits(kept, 'romania', outlet_of)
+    mines = black_sea_ships.new_hits(kept, 'romania', outlet_of, reports=black_sea_ships.serious_mine('romania'))
+
+    def read(art, fired):
+        fired += [m for m in _mines(art, []) if m[2] <= 2 or id(art) in mines]
+        return fired + [('black_sea_shipping', 'ship_struck_romanian_waters', 3)] if id(art) in new else fired
+    return read
 
 
 CONFIG = {
@@ -428,7 +435,7 @@ CONFIG = {
          'on the Black Sea.'),
     ],
     'spoke_builder': _russia_spoke,
-    'story_reader': _mines,
+    'story_reader': _stories,
     'hub_names': {'us': 'US', 'russia': 'Russia'},
     'fingerprints': {'romania_soil_struck': ['strike_on_romanian_soil', 'port_struck'],
                      'romania_ships_struck': ['ship_struck_romanian_waters'],
