@@ -101,6 +101,7 @@ import re
 import requests
 import feedparser
 import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
+import black_sea_mines as _BSM   # Jan 1 2027: sea mines, from the headline
 from datetime import datetime, timezone
 from flask import jsonify, request
 
@@ -153,7 +154,7 @@ REDIS_KEY_LATEST     = 'rhetoric:turkey:latest'
 REDIS_KEY_HISTORY    = 'rhetoric:turkey:history'
 REFRESH_INTERVAL_SEC = 6 * 3600
 
-TRACKER_VERSION = '1.9.1'   # Dec 24 2026 (1.9.1): no publisher names; red lines read headlines that name Turkey | 1.9.0 Dec 24 2026: only this week's news sets a level; whole words; L3 needs two outlets | 1.8.0 Dec 23 2026: Black Sea & Straits lane (ship strikes, shadow fleet, Montreux; EN/TR queries; black_sea block on the payload, not scored) | 1.7.0 Dec 19 2026: Kurdish-language sources (GDELT Kurmanji + Sorani; Rudaw and Kurdistan24 via Google News; Turkish-language Kurdish-file query) | 1.6.0 Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
+TRACKER_VERSION = '1.10.0'   # Jan 1 2027 (1.10.0): sea mines, from the headline, on the Black Sea lane | Dec 24 2026 (1.9.1): no publisher names; red lines read headlines that name Turkey | 1.9.0 Dec 24 2026: only this week's news sets a level; whole words; L3 needs two outlets | 1.8.0 Dec 23 2026: Black Sea & Straits lane (ship strikes, shadow fleet, Montreux; EN/TR queries; black_sea block on the payload, not scored) | 1.7.0 Dec 19 2026: Kurdish-language sources (GDELT Kurmanji + Sorani; Rudaw and Kurdistan24 via Google News; Turkish-language Kurdish-file query) | 1.6.0 Nov 21 2026: spoke:turkey:lebanon (Lebanon joins the Turkey wheel); Lebanon-Turkey news queries
 
 TRACKER_USER_AGENT = (f'AsifahAnalytics-Europe-Turkey/{TRACKER_VERSION} '
                       f'(OSINT monitoring tool; +https://asifahanalytics.com)')
@@ -474,7 +475,7 @@ GDELT_QUERIES = [
     {'query': 'Mavi Vatan',               'language': 'tur'},
     # v1.8.0 Dec 23 2026: Black Sea & the Straits (one query per language)
     {'query': 'Black Sea (shipping OR tanker OR vessel) Turkey', 'language': 'eng'},
-    {'query': 'Karadeniz (gemi OR tanker) saldiri',             'language': 'tur'},
+    {'query': 'Karadeniz (gemi OR tanker OR mayin) (saldiri OR mayin)', 'language': 'tur'},   # Jan 1 2027: mines too
     {'query': 'اردوغان لبنان', 'language': 'ara'},   # Erdogan Lebanon
     {'query': 'اردوغان سوريا', 'language': 'ara'},   # Erdogan Syria
     {'query': 'تركيا اسرائيل', 'language': 'ara'},   # Turkey Israel
@@ -504,7 +505,7 @@ GNEWS_QUERIES = [
     ('site:rudaw.net Turkey PKK', 'en'),
     ('site:kurdistan24.net Turkey PKK', 'en'),
     # v1.8.0 Dec 23 2026: Black Sea & the Straits
-    ('Black Sea shipping Bosphorus Russia Ukraine', 'en'),
+    ('(Black Sea shipping Bosphorus Russia Ukraine) OR "Black Sea mine"', 'en'),   # Jan 1 2027: mines too
 ]
 
 # Topic gate: NewsAPI/Brave noise filter -- an article must touch Turkey
@@ -1050,6 +1051,10 @@ def _score_article_for_actor(article, actor_def):
 def _classify_articles(articles):
     by_actor = {key: [] for key in ACTORS}
     for article in articles:
+        # Jan 1 2027: a story about sea mines belongs on the Black Sea lane, whoever speaks in it.
+        if _BSM.about(_ER.headline_of(article)):
+            by_actor['black_sea_straits'].append(article)
+            continue
         best_actor, best_hits = None, 0
         for actor_key, actor_def in ACTORS.items():
             hits = _score_article_for_actor(article, actor_def)
@@ -1570,13 +1575,15 @@ def _black_sea_block(articles, telegram_messages, bluesky_signals):
         return {'available': False}
     pool = list(articles or []) + list(telegram_messages or []) + list(bluesky_signals or [])
     ev = read_front(pool, _BLACK_SEA_RX)
+    mines = _BSM.summary([(_ER.outlet_of(a), _ER.headline_of(a)) for a in articles or []])    # Jan 1 2027
     return {
         'available': True,
         'items': ev['count'],
         'live_threads': ev['live'],
         'top_signal': pick_headline(ev, 'Black Sea', _BLACK_SEA_RX),
         'why': ('Turkey controls the Bosphorus, so Russian and Ukrainian strikes on Black Sea '
-                'shipping test whether Ankara stays a neutral gatekeeper.'),
+                'shipping test whether Ankara stays a neutral gatekeeper.') + (' ' + mines if mines else ''),
+        'sea_mines': mines,
     }
 
 

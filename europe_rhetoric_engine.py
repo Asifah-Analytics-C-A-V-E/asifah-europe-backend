@@ -64,7 +64,7 @@ try:
 except Exception:
     direct_feeds = None
 
-__version__ = '1.1.1-eu'   # Dec 24 2026: red-line and cooperation labels keep their capitals | Dec 23 2026: spokes carry a sourced headline when one names both sides; optional spoke_builder hook | 1.0.0-eu Nov 4 2026 night
+__version__ = '1.1.2-eu'   # Jan 1 2027: optional story_reader hook (sea mines) | Dec 24 2026: red-line and cooperation labels keep their capitals | Dec 23 2026: spokes carry a sourced headline when one names both sides; optional spoke_builder hook | 1.0.0-eu Nov 4 2026 night
 
 try:
     import feedparser
@@ -633,7 +633,13 @@ class CountryRhetoricTracker:
         for art in kept:
             for aid in self.classify(art['_text']):
                 by_actor[aid].append(art)
-            for aid, tw_id, sev in self.tripwires(art['_text']):
+            fired = self.tripwires(art['_text'])
+            if self.c.get('story_reader'):           # Jan 1 2027: a config may read one kind of story from the headline
+                try:
+                    fired = self.c['story_reader'](art, fired)
+                except Exception as ex:
+                    self.log('story reader skipped: %s' % str(ex)[:80])
+            for aid, tw_id, sev in fired:
                 ledgers[aid].add(tw_id, art, art['_text'])
                 sev_of[(aid, tw_id)] = sev
 

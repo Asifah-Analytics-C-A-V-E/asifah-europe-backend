@@ -83,7 +83,7 @@ from datetime import datetime, timezone
 
 from europe_evidence import build_corpus, score_line, find, corpus_health
 
-INTERPRETER_VERSION = '1.3.0'
+INTERPRETER_VERSION = '1.4.0'   # Jan 1 2027: one line on sea mines in the Black Sea
 THIN_MIN_ARTICLES = 60
 
 # Evidence triggers: (breach phrases, approach phrases). Context: the phrase
@@ -1149,6 +1149,9 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
             f'{"Northern Fleet/SSBN activity above baseline" if arctic_level >= 3 else "elevated above quiet baseline"}. '
             f'GIUK Gap is NATO\'s primary Atlantic vulnerability -- watch for submarine surge.'
         )
+
+    if scan_data.get('sea_mines'):            # Jan 1 2027: black_sea_mines.py, two outlets or nothing
+        situation_parts.append(scan_data['sea_mines'])
 
     if high_vector_count >= 3:
         situation_parts.append(

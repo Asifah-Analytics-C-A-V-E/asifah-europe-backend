@@ -342,7 +342,7 @@ ROUTE_EVENT_CLASSES = (
         'port struck', 'terminal struck', 'port hit', 'terminal damaged',
         'grain terminal', 'struck the port', 'attack on the port',
         'drone attack on', 'missile struck', 'vessel struck', 'ship struck',
-        'hit by a drone', 'sea mine', 'struck a mine', 'cover withdrawn',
+        'hit by a drone', 'cover withdrawn',          # sea mines: _mine_state, Jan 1 2027
         'withdrew cover', 'insurers withdraw', 'underwriters decline',
         'declared unsafe', 'crossing blockaded', 'border crossing closed',
     )),
@@ -409,6 +409,16 @@ def _route_query(corridor):
     return f'({ors}) AND (port OR grain OR shipping OR vessel OR corridor)'
 
 
+def _mine_state(title):
+    """Jan 1 2027. None = the headline is not about sea mines. 'impaired' = a ship hits one, new mines are laid,
+    or a mine closes a strait, a port or a lane (in March 2022 the Bosphorus was shut for hours, not days). '' = a found mine, a drill, a denial: no route event."""
+    import black_sea_mines as _bsm
+    if not _bsm.about(title):
+        return None
+    r = _bsm.read(title)
+    return {'closed': 'impaired', 'ship_hit': 'impaired', 'navy_hit': 'impaired', 'laid': 'impaired'}.get(r['kind'], '') if r else ''
+
+
 def _adapter_route_events(corridor):
     """LEADING (coincident). Named events on THIS route.
 
@@ -446,6 +456,11 @@ def _adapter_route_events(corridor):
             commentary_count += 1
             continue
         src = (art.get('source') or 'unknown')
+        mine = _mine_state(title)
+        if mine is not None:
+            if mine:
+                hits.setdefault(mine, {}).setdefault(src, art.get('title'))
+            continue
         for state, terms in ROUTE_EVENT_CLASSES:
             if any(t in title for t in terms):
                 hits.setdefault(state, {}).setdefault(src, art.get('title'))

@@ -25,7 +25,7 @@ WHY THIS EXISTS
 import unicodedata
 from urllib.parse import urlparse
 
-EVIDENCE_VERSION = '1.2.0'   # Dec 24 2026: opt-in strict=True (whole words, no publisher name, no link)
+EVIDENCE_VERSION = '1.3.0'   # Jan 1 2027: score_line takes an opt-in story reader | Dec 24 2026: opt-in strict=True (whole words, no publisher name, no link)
 
 # Telegram tiers that may count as an outlet. 'unverified' never corroborates.
 _COUNTED_TIERS = {'official', 'wire', 'mainstream', 'aggregator', 'aligned', 'state', None, ''}
@@ -144,10 +144,25 @@ def find(corpus, terms, max_evidence=4):
     return res
 
 
-def score_line(corpus, breach_terms, approach_terms):
-    """The corroboration ladder for one red line (see module docstring)."""
+def score_line(corpus, breach_terms, approach_terms, reader=None):
+    """The corroboration ladder for one red line (see module docstring).
+    reader (Jan 1 2027, opt-in): reader(item) -> 'breach', 'approach', 'none' (the story does not count), or None
+    (the phrases decide, as before). For stories that a phrase list misreads, like sea mines."""
+    said = [(it, reader(it)) for it in corpus] if reader else []
+    if reader:
+        corpus = [it for it, s in said if s is None]
     b = find(corpus, breach_terms)
     a = find(corpus, approach_terms)
+    for it, s in said:
+        if s in ('breach', 'approach'):
+            r = b if s == 'breach' else a
+            if not _counts(it):
+                r['social'] += 1
+            elif it['outlet'] not in r['outlets']:
+                r['outlets'].add(it['outlet'])
+                r['phrases'].add('sea mine')
+                r['evidence'] = [{'title': it['title'][:180], 'outlet': it['outlet'], 'url': it['url'],
+                                  'phrase': 'sea mine'}] + r['evidence'][:3]
     nb, na = len(b['outlets']), len(a['outlets'])
     if nb >= 2:
         status = 'BREACHED'

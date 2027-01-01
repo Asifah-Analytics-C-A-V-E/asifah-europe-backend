@@ -40,10 +40,12 @@ import requests
 import re
 from datetime import datetime, timezone
 
+import black_sea_mines as _BSM   # Jan 1 2027: sea mines, from the headline
+
 from europe_evidence import (build_corpus, score_line, score_green, find, outlet_level,
                              phrase_count, corpus_health, STATUS_LEVEL, line_level)
 
-INTERPRETER_VERSION = '1.2.0'   # Dec 24 2026: strict corpus (whole words, no publisher name); one-outlet APPROACHING reads L2
+INTERPRETER_VERSION = '1.3.0'   # Jan 1 2027: the grain corridor line reads sea mines from the headline | Dec 24 2026: strict corpus (whole words, no publisher name); one-outlet APPROACHING reads L2
 
 # Europe backend self-call URL (interpreter runs in Europe backend)
 COMMODITY_PROXY_URL = 'http://localhost:10000/api/europe/commodity/ukraine'
@@ -324,7 +326,8 @@ RED_LINES = [
         'severity': 3,
         'description':
             'Major Russian attack on grain corridor infrastructure (Odesa '
-            'ports, ships, insurance regime collapse). Ripples into MENA '
+            'ports, ships, insurance regime collapse), or a ship that hits '
+            'a sea mine, or new mines in the corridor. Ripples into MENA '
             'food security and global commodity markets.',
         'triggers_breached': [
             'odesa port strike major', 'grain ship hit',
@@ -887,12 +890,35 @@ def _theatre_headline(it):
     return bool(_THEATRE_HEADLINE_RX.search(_er.headline_of({'title': it.get('title') or ''})))
 
 
+def _headline(it):
+    import evidence_rules as _er
+    return _er.headline_of({'title': it.get('title') or ''})
+
+
+def _mine_reader(it):
+    """Jan 1 2027, for score_line on the grain corridor. 'breach' = a ship hits a mine, new mines are laid, or a mine
+    closes a port or a lane, off Ukraine or with no other country's water named. A found mine is common and does not count."""
+    head = _headline(it)
+    r = _BSM.read(head)
+    if not r:
+        return 'none' if _BSM.about(head) else None
+    place = _BSM.place(head)
+    if r['kind'] == 'closed' and 'turkey' in place:       # every grain ship from Ukraine passes the Bosphorus
+        return 'approach'
+    if place and 'ukraine' not in place:
+        return 'none'
+    return 'approach' if r['kind'] in ('threat', 'maybe', 'hurt') else 'breach' if r['level'] >= 3 else 'none'
+
+
 def _score_red_lines(corpus):
     out = []
     named = [it for it in corpus if _theatre_headline(it)]
     for rl in RED_LINES:
         sc = score_line(named if rl['id'] in _HEADLINE_LINES else corpus,
-                        rl.get('triggers_breached', []), rl.get('triggers_approaching', []))
+                        rl.get('triggers_breached', []), rl.get('triggers_approaching', []),
+                        _mine_reader if rl['id'] == 'grain_corridor_disruption' else None)
+        if rl['id'] == 'grain_corridor_disruption':
+            sc['mines_line'] = _BSM.summary([(it['outlet'], _headline(it)) for it in corpus if it['kind'] == 'news'])
         out.append({'id': rl['id'], 'category': rl['category'], 'title': rl['title'],
                     'severity': rl['severity'], 'description': rl['description'], **sc})
     return out
@@ -1187,6 +1213,9 @@ def _build_so_what_narrative(red_lines, green_lines, diplomatic, commodity_signa
         g_tone = 'elevated' if alert in ('surge', 'critical', 'high') else 'watch'
     else:
         g_text, g_tone = 'Commodity pressure normal; grain corridor quiet on the commodity read.', 'calm'
+    mines_line = _rl(red_lines, 'grain_corridor_disruption').get('mines_line')      # Jan 1 2027, black_sea_mines.py
+    if mines_line:
+        g_text += ' ' + mines_line
     threads.append({'label': 'GRAIN COROLLARY', 'text': g_text, 'tone': g_tone})
     return threads
 
