@@ -2104,6 +2104,15 @@ def _score_vector_c(articles, trigger_dict, name, context=None, head_levels=()):
     return lvl, phrase
 
 
+def _sea_mines_line(articles):
+    try:
+        import black_sea_mines as _bsm
+        return _bsm.summary([(_ER.outlet_of(a), _ER.headline_of(a)) for a in articles or []])
+    except Exception as e:
+        print(f"[Russia Rhetoric] sea mines line skipped: {str(e)[:80]}")
+        return None
+
+
 def _classify_articles(articles):
     """
     Classify all articles against actors and vectors.
@@ -2860,6 +2869,8 @@ def run_russia_rhetoric_scan(force=False):
             # Which phrase / rule and how many outlets set every vector -- so an
             # L5 can always be checked (the Nov 2 L5 could not be).
             'vector_evidence':       dict(VECTOR_EVIDENCE),
+            # Jan 1 2027: one or two sentences on sea mines, when two outlets report them (black_sea_mines.py)
+            'sea_mines':             _sea_mines_line(articles),
             'cooccurrence':          dict(COOCCURRENCE_REPORT),
             # ── Regime Signals (May 7 2026) ──
             # Per-dimension max levels for cross-theater fingerprint + GPI consumption.

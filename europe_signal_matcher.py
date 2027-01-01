@@ -53,7 +53,10 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-MATCHER_VERSION = '1.1.0'   # Dec 24 2026: rule-specific excludes on Russia's hybrid rules; opt-in publisher-free text (Russia)
+import black_sea_mines as _BSM
+from evidence_rules import headline_of as _headline_of
+
+MATCHER_VERSION = '1.2.0'   # Jan 1 2027: sea mines are read from the headline (black_sea_mines.py), not from the word 'mine' | 1.1.0 Dec 24 2026: rule-specific excludes on Russia's hybrid rules; opt-in publisher-free text (Russia)
 
 
 # ----------------------------------------------------------------------------
@@ -239,8 +242,6 @@ SHIP = ['tanker*', 'vessel*', 'ship', 'ships', 'shipping', 'cargo', 'bulk carrie
         'container ship*', 'port', 'ports', 'harbou*', 'terminal*', 'grain ship*', 'merchant']
 STRIKE = ['struck', 'hit by', 'hits', 'attack*', 'drone strike*', 'missile*', 'explosion*', 'exploded',
           'damag*', 'on fire', 'ablaze', 'sank', 'sunk', 'sinking', 'targeted', 'shelled']
-MINE = ['sea mine*', 'naval mine*', 'drifting mine*', 'mine', 'mines', 'minefield*', 'minesweep*',
-        'mine clearance', 'mine-clearing', 'mine countermeasure*']
 SEA_DRONE = ['naval drone*', 'sea drone*', 'maritime drone*', 'unmanned surface', 'usv*', 'magura*',
              'sea baby']
 PASSAGE = ['blockade*', 'closed to shipping', 'suspend* shipping', 'halt* shipping', 'shipping halted',
@@ -331,14 +332,12 @@ RUSSIA_VECTORS = {
         _R('incursion_report', 2, [DRONE, ['airspace', 'incursion*', 'violat*'], NONBELL], exclude=HISTORY + DRONE_POLICY),
     ],
     # NEW (Nov 3 2026, Rachel's matrix priority): the Black Sea -- passage, mines,
-    # shipping attacks. Corroborated like everything else.
+    # shipping attacks. Corroborated like everything else. Jan 1 2027: a headline about sea mines is read by
+    # black_sea_mines.py (see _mine_story), so a land mine or a routine find is no longer a threat to shipping.
     'black_sea': [
         _R('shipping_struck', 4, [BLACK_SEA, SHIP, STRIKE], exclude=HISTORY),
-        _R('mine_strike', 4, [BLACK_SEA, MINE, ['hit*', 'struck', 'explod*', 'damag*', 'sank', 'sunk', 'blast']],
-           exclude=HISTORY),
         _R('passage_restricted', 3, [BLACK_SEA, PASSAGE, SHIP + ['grain', 'traffic']], exclude=HISTORY),
         _R('sea_drone_attack', 3, [BLACK_SEA, SEA_DRONE], exclude=HISTORY),
-        _R('mine_threat', 3, [BLACK_SEA, MINE], exclude=HISTORY),
         _R('naval_activity', 2, [BLACK_SEA, NAVAL + SHIP], exclude=HISTORY),
     ],
 }
@@ -349,6 +348,19 @@ PROFILES = {'poland': POLAND_COUNTS, 'russia': RUSSIA_VECTORS}
 # ----------------------------------------------------------------------------
 # SCANNING
 # ----------------------------------------------------------------------------
+_ATTACK = re.compile(r'\b(?:drones?|missiles?|air ?strikes?|shell(?:ed|ing))\b|дрон|ракет|беспилот', re.I)
+
+
+def _mine_story(a):
+    """(level, rule) when the headline is about sea mines in the Black Sea, or None. A headline that also names
+    a drone or a missile attack is left to the rules for attacks on shipping."""
+    head = _headline_of({'title': str(a.get('title') or a.get('text') or '').split('\n')[0][:300]})
+    if not _BSM.about(head) or _ATTACK.search(head):
+        return None
+    r = _BSM.read(head)
+    return (r['level'], 'sea_mine_' + r['kind']) if r else (0, None)
+
+
 def _scan(articles, ladders, publisher_free=False):
     per = {k: {} for k in ladders}
     rule_at = {k: {} for k in ladders}
@@ -364,7 +376,8 @@ def _scan(articles, ladders, publisher_free=False):
         outlet = outlet_of(a)
         tkey = norm(a.get('title') or a.get('text') or '')[:90]
         for k, rules in ladders.items():
-            lvl, rname, ev = fire_rules(nt, rules)
+            mine = _mine_story(a) if k == 'black_sea' else None
+            lvl, rname, ev = mine + (['sea mine'],) if mine else fire_rules(nt, rules)
             if not lvl:
                 continue
             if tkey and tkey in seen_titles[k]:

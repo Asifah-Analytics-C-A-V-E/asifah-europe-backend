@@ -59,7 +59,9 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 
 import re
 
-from europe_rhetoric_engine import CountryRhetoricTracker
+import black_sea_mines
+import black_sea_ships
+from europe_rhetoric_engine import CountryRhetoricTracker, outlet_of
 
 VERSION = '1.0.0'
 
@@ -118,17 +120,11 @@ ACTORS = {
                 'grain route, the Romanian Naval Authority and ARSVOM rescues',
         'baseline': 6,
         'keywords': ['black sea', 'marea neagra', 'sulina', 'constanta', 'danube', 'dunare', 'tanker', 'cargo ship',
-                     'merchant ship', 'vessel', 'nava', 'petrolier', 'sea mine', 'mina marina', 'arsvom',
+                     'merchant ship', 'vessel', 'nava', 'petrolier', 'sea mine', 'mina marina', 'mine marine', 'arsvom',
                      'naval authority', 'autoritatea navala', 'grain corridor'],
         'requires_any': _RO_CONTEXT,
         'tripwires': [
-            ('ship_struck_romanian_waters', 3, ['ship struck off sulina', 'ships off romania\'s black sea coast',
-                                                'in romanian territorial waters', 'off romania\'s coast',
-                                                'tanker set on fire', 'nava lovita', 'nave lovite',
-                                                'in apele teritoriale ale romaniei', 'drones hit merchant ships',
-                                                'ships in its territorial waters', 'struck ships', 'hit ships',
-                                                'drones hit three merchant ships', 'nave atacate']),
-            ('sea_mine', 2, ['sea mine', 'drifting mine', 'mina marina', 'mina in derivă', 'mine off constanta']),
+            # Jan 1 2027: sea mines and drone hits on ships are read from the headline (see _stories below)
             ('port_struck', 4, ['port of constanta hit', 'constanta port struck', 'portul constanta lovit',
                                 'drone hit the port of']),
         ],
@@ -210,6 +206,11 @@ RED_LINES = [
      'why': ('It has happened in October, November and December 2026 off Sulina. Each time it moves the war onto a '
              'NATO coastline and threatens the Danube route Ukraine uses for grain. Watch insurance rates and whether '
              'the navy escorts ships.')},
+    {'id': 'mines', 'label': 'A sea mine hits a ship off Romania, or somebody lays new mines there',
+     'tripwires': ['mine_hits_ship', 'mines_laid'],
+     'why': ('A found mine is common here: mines have drifted in the Black Sea since 2022, and the navy clears them. A '
+             'ship that hits one, or new mines in Romanian waters, is different. It can stop grain ships on the '
+             'Danube route, raise insurance costs and put a NATO navy at risk.')},
     {'id': 'sabotage', 'label': 'Russian sabotage carried out on Romanian soil',
      'tripwires': ['sabotage_carried_out'],
      'why': ('The Defence Ministry said in December 2026 it had foiled plots against Mihail Kogalniceanu airbase, '
@@ -274,6 +275,8 @@ TRIPWIRE_PLAIN = {
     'strike_on_romanian_soil': ('a drone hitting homes or people in Romania', 'kinetic'),
     'ship_struck_romanian_waters': ('Russian drones hitting ships in Romanian waters', 'kinetic'),
     'sea_mine': ('a sea mine near the Romanian coast', 'kinetic'),
+    'mine_hits_ship': ('a sea mine hitting a ship, hurting people or closing a port in Romania', 'kinetic'),
+    'mines_laid': ('new sea mines laid off Romania, or a warship hitting a mine there', 'kinetic'),
     'port_struck': ('a strike on a Romanian port', 'kinetic'),
     'sabotage_foiled': ('Russian-linked sabotage plots being foiled', 'kinetic'),
     'sabotage_carried_out': ('Russian-linked sabotage carried out in Romania', 'kinetic'),
@@ -290,7 +293,7 @@ TRIPWIRE_MEANING = {
     'censure_passed': 'governance', 'csat_emergency': 'governance', 'russian_diplomats_expelled': 'hybrid',
     'ambassador_summoned': 'airspace', 'airspace_violation': 'airspace', 'drone_crash_romania': 'airspace',
     'drone_shot_down': 'airspace', 'strike_on_romanian_soil': 'airspace', 'ship_struck_romanian_waters': 'black_sea',
-    'sea_mine': 'black_sea', 'port_struck': 'black_sea', 'sabotage_foiled': 'hybrid', 'sabotage_carried_out': 'hybrid',
+    'sea_mine': 'black_sea', 'mine_hits_ship': 'black_sea', 'mines_laid': 'black_sea', 'port_struck': 'black_sea', 'sabotage_foiled': 'hybrid', 'sabotage_carried_out': 'hybrid',
     'cyber_attack_ro': 'hybrid', 'election_interference_ro': 'hybrid', 'transnistria_escalation': 'moldova',
     'moldova_unification_row': 'moldova', 'article4_romania': 'nato', 'us_troop_cut_ro': 'nato',
     'nato_air_defence_up': 'nato',
@@ -306,6 +309,14 @@ SO_WHAT_RULES = [
      'confirmed': ('Russian drones hit ships in Romanian waters again, confirmed by 2+ outlets. The war is on a NATO '
                    'coastline; watch insurance on the Danube route and whether the Romanian navy starts escorting ships.'),
      'single': 'One outlet reports a ship hit off the Romanian coast; check the Naval Authority and ARSVOM.'},
+    {'tripwires': ['mine_hits_ship', 'mines_laid'], 'weight': 7.0,
+     'confirmed': ('Two or more outlets report a serious sea mine event off Romania. Watch three things: whether ships '
+                   'avoid the Danube route, whether insurance costs rise, and whether Romania, Bulgaria and Turkey send '
+                   'more mine hunters.'),
+     'single': 'One outlet reports a serious sea mine event off Romania. It needs a second outlet; check the Naval Authority.'},
+    {'tripwires': ['sea_mine'], 'weight': 2.5,
+     'confirmed': ('A sea mine was found near Romania. This is common: mines have drifted in the Black Sea since 2022, '
+                   'and Romania, Bulgaria and Turkey clear them together. A found mine alone never reads above L2.')},
     {'tripwires': ['sabotage_carried_out', 'sabotage_foiled', 'cyber_attack_ro'], 'weight': 6.0,
      'confirmed': ('Russian-linked sabotage or a cyber attack in Romania is confirmed. Read it with the drones and the '
                    'ships: three kinds of pressure on one NATO country at once is a campaign, not an accident.')},
@@ -350,6 +361,25 @@ def _russia_spoke(kept):
     return ['russia'] if write_spoke(spoke) else []
 
 
+def _mines(art, fired):
+    """Sea mines, read from the headline (black_sea_mines.py). A find stays at L2. A hit ship reads like a ship that
+    a drone hits (L3). New mines in Romanian waters read L4. Two outlets are needed for L3 and L4."""
+    return black_sea_mines.country_events(art, fired, 'romania', 'black_sea_shipping', {
+        'found': ('sea_mine', 2), 'hit': ('mine_hits_ship', 3), 'laid': ('mines_laid', 4)}, ())
+
+
+def _stories(kept):
+    """Sea mines and drone hits on ships. A hit on a ship reads L3 with two outlets, as before. A story counts only when
+    it is new: Google News sometimes gives an old story a new date (black_sea_ships.py)."""
+    new = black_sea_ships.new_hits(kept, 'romania', outlet_of)
+    mines = black_sea_ships.new_hits(kept, 'romania', outlet_of, reports=black_sea_ships.serious_mine('romania'))
+
+    def read(art, fired):
+        fired += [m for m in _mines(art, []) if m[2] <= 2 or id(art) in mines]
+        return fired + [('black_sea_shipping', 'ship_struck_romanian_waters', 3)] if id(art) in new else fired
+    return read
+
+
 CONFIG = {
     'slug': 'romania', 'name': 'Romania', 'flag': '🇷🇴', 'version': VERSION, 'facts_as_of': '2026-12-23',
     'actors': ACTORS, 'vectors': VECTORS,
@@ -361,12 +391,12 @@ CONFIG = {
         ('Romania sabotage Russia', 'en-US', 'US'), ('Romania NATO Kogalniceanu', 'en-US', 'US'),
         ('Romania government Niculescu', 'en-US', 'US'),
         ('site:romania-insider.com Russia OR drone OR Black Sea', 'en-US', 'US'),   # its RSS path is unconfirmed
-        ('dronă rusească România', 'ro', 'RO'), ('Sulina navă dronă', 'ro', 'RO'),
+        ('dronă rusească România', 'ro', 'RO'), ('(Sulina navă dronă) OR "mină marină"', 'ro', 'RO'),
         ('sabotaj Rusia România', 'ro', 'RO'), ('Nicușor Dan Rusia', 'ro', 'RO'),
-        ('Румыния дрон', 'ru', 'RU'),
+        ('Румыния дрон OR мина', 'ru', 'RU'),
     ],
     'gdelt_langs': (('eng', 'gdelt_en'), ('ron', 'gdelt_ro')),
-    'gdelt_en': ['Romania (drone OR airspace) Russia', 'Romania Black Sea (ship OR tanker OR vessel)',
+    'gdelt_en': ['Romania (drone OR airspace) Russia', 'Romania Black Sea (ship OR tanker OR vessel OR mine)',
                  'Romania (sabotage OR interference) Russia'],
     'gdelt_ro': ['dronă România', 'Sulina navă'],
     'newsapi_queries': ['Romania drone'],
@@ -405,6 +435,7 @@ CONFIG = {
          'on the Black Sea.'),
     ],
     'spoke_builder': _russia_spoke,
+    'story_reader': _stories,
     'hub_names': {'us': 'US', 'russia': 'Russia'},
     'fingerprints': {'romania_soil_struck': ['strike_on_romanian_soil', 'port_struck'],
                      'romania_ships_struck': ['ship_struck_romanian_waters'],

@@ -72,7 +72,9 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 
 import re
 
-from europe_rhetoric_engine import CountryRhetoricTracker
+import black_sea_mines
+import black_sea_ships
+from europe_rhetoric_engine import CountryRhetoricTracker, outlet_of
 
 VERSION = '1.0.0'
 
@@ -137,15 +139,11 @@ ACTORS = {
         'baseline': 6,
         'keywords': ['black sea', 'черно море', 'varna', 'burgas', 'shabla', 'cargo ship', 'merchant ship', 'tanker',
                      'vessel', 'sea mine', 'naval mine', 'bulgarian navy', 'exclusive economic zone', 'kaliakra',
-                     'кораб', 'танкер', 'морска мина', 'варна', 'бургас', 'дрон', 'дронове', 'drone', 'drones',
+                     'кораб', 'танкер', 'морска мина', 'плаваща мина', 'плаващи мини', 'варна', 'бургас', 'дрон', 'дронове', 'drone', 'drones',
                      'airspace', 'въздушното пространство'],
         'requires_any': _BG_CONTEXT,
         'tripwires': [
-            ('ship_struck_bg_waters', 3, ['ship struck off bulgaria', 'off the bulgarian coast', 'off bulgaria\'s coast',
-                                          'near the bulgarian coast', 'bulgarian exclusive economic zone',
-                                          'in bulgarian waters', 'ships hit near bulgaria', 'ship sank off bulgaria',
-                                          'кораб беше ударен', 'край българското крайбрежие', 'в българските води']),
-            ('sea_mine_bg', 2, ['sea mine off bulgaria', 'mine washed ashore', 'drifting mine', 'морска мина']),
+            # Jan 1 2027: sea mines and drone hits on ships are read from the headline (see _stories below)
             ('port_struck_bg', 4, ['port of varna hit', 'port of burgas hit', 'varna port struck', 'burgas port struck',
                                    'пристанище варна ударено', 'пристанище бургас ударено']),
             ('drone_on_bg_soil', 3, ['drone crashed in bulgaria', 'drone found in bulgaria', 'drone fell in bulgaria',
@@ -239,6 +237,11 @@ RED_LINES = [
      'why': ('Four ships were hit near the Bulgarian coast in one week in October 2026 and two sank. A strike on Varna or '
              'Burgas, or on a Bulgarian-flagged ship, would put the war inside a NATO country that has said it cannot '
              'prove who launched the drones.')},
+    {'id': 'mines', 'label': 'A sea mine hits a ship off Bulgaria, or somebody lays new mines there',
+     'tripwires': ['mine_hits_ship_bg', 'mines_laid_bg'],
+     'why': ('A found mine is common here: mines have drifted in the Black Sea since 2022, and the navy clears them. A '
+             'ship that hits one, or new mines in Bulgarian waters, is different. Ships with Ukrainian grain pass this '
+             'coast on their way to the Bosphorus, so it can raise insurance costs and put a NATO navy at risk.')},
     {'id': 'turkstream', 'label': 'Gas through TurkStream stops or the pipeline is attacked',
      'tripwires': ['turkstream_halt', 'energy_sabotage_bg'],
      'why': ('TurkStream is the last pipeline carrying Russian gas into the EU; Bulgaria carries it on to Serbia and '
@@ -322,6 +325,8 @@ TRIPWIRE_PLAIN = {
     'aid_halted': ('Bulgaria halting military aid to Ukraine', 'diplomatic'),
     'ship_struck_bg_waters': ('drones hitting ships off the Bulgarian coast', 'kinetic'),
     'sea_mine_bg': ('a sea mine near the Bulgarian coast', 'kinetic'),
+    'mine_hits_ship_bg': ('a sea mine hitting a ship, hurting people or closing a port in Bulgaria', 'kinetic'),
+    'mines_laid_bg': ('new sea mines laid off Bulgaria, or a warship hitting a mine there', 'kinetic'),
     'port_struck_bg': ('a strike on Varna or Burgas', 'kinetic'),
     'drone_on_bg_soil': ('a drone coming down in Bulgaria', 'kinetic'),
     'airspace_violation_bg': ('a drone or aircraft entering Bulgarian airspace', 'kinetic'),
@@ -343,7 +348,7 @@ TRIPWIRE_MEANING = {
     'government_falls': 'governance', 'snap_election_called': 'governance', 'russian_diplomats_expelled': 'hybrid',
     'ambassador_summoned': 'black_sea', 'sanctions_veto': 'eu_line', 'sanctions_held_up': 'eu_line',
     'ukraine_aid_blocked': 'eu_line', 'aid_halted': 'eu_line', 'ship_struck_bg_waters': 'black_sea',
-    'sea_mine_bg': 'black_sea', 'port_struck_bg': 'black_sea', 'drone_on_bg_soil': 'black_sea',
+    'sea_mine_bg': 'black_sea', 'mine_hits_ship_bg': 'black_sea', 'mines_laid_bg': 'black_sea', 'port_struck_bg': 'black_sea', 'drone_on_bg_soil': 'black_sea',
     'airspace_violation_bg': 'black_sea', 'turkstream_halt': 'energy', 'energy_sabotage_bg': 'energy',
     'refinery_shutdown': 'energy', 'russian_energy_resumed': 'energy', 'lukoil_sale_approved': 'energy',
     'sabotage_foiled_bg': 'hybrid', 'sabotage_carried_out_bg': 'hybrid', 'spy_arrest_bg': 'hybrid',
@@ -359,6 +364,14 @@ SO_WHAT_RULES = [
      'confirmed': ('Drones have hit ships off the Bulgarian coast or a Bulgarian port, confirmed by 2+ outlets. Watch '
                    'insurance on the route to the Bosphorus, whether Sofia names Russia, and NATO\'s answer.'),
      'single': 'One outlet reports a ship hit off Bulgaria; check the Bulgarian Maritime Administration and the navy.'},
+    {'tripwires': ['mine_hits_ship_bg', 'mines_laid_bg'], 'weight': 7.0,
+     'confirmed': ('Two or more outlets report a serious sea mine event off Bulgaria. Watch three things: whether ships '
+                   'avoid the route to the Bosphorus, whether insurance costs rise, and whether Bulgaria, Romania and '
+                   'Turkey send more mine hunters.'),
+     'single': 'One outlet reports a serious sea mine event off Bulgaria. It needs a second outlet; check the navy.'},
+    {'tripwires': ['sea_mine_bg'], 'weight': 2.5,
+     'confirmed': ('A sea mine was found near Bulgaria. This is common: mines have drifted in the Black Sea since 2022, '
+                   'and Bulgaria, Romania and Turkey clear them together. A found mine alone never reads above L2.')},
     {'tripwires': ['turkstream_halt', 'energy_sabotage_bg'], 'weight': 7.0,
      'confirmed': ('Gas through TurkStream has stopped or a pipeline or refinery in Bulgaria was attacked, confirmed by '
                    '2+ outlets. Serbia and Hungary feel it first.')},
@@ -408,6 +421,25 @@ def _russia_spoke(kept):
     return ['russia'] if write_spoke(spoke) else []
 
 
+def _mines(art, fired):
+    """Sea mines, read from the headline (black_sea_mines.py). A find stays at L2. A hit ship reads like a ship that
+    a drone hits (L3). New mines in Bulgarian waters read L4. Two outlets are needed for L3 and L4."""
+    return black_sea_mines.country_events(art, fired, 'bulgaria', 'black_sea_coast', {
+        'found': ('sea_mine_bg', 2), 'hit': ('mine_hits_ship_bg', 3), 'laid': ('mines_laid_bg', 4)}, ())
+
+
+def _stories(kept):
+    """Sea mines and drone hits on ships. A hit on a ship reads L3 with two outlets, as before. A story counts only when
+    it is new: Google News sometimes gives an old story a new date (black_sea_ships.py)."""
+    new = black_sea_ships.new_hits(kept, 'bulgaria', outlet_of)
+    mines = black_sea_ships.new_hits(kept, 'bulgaria', outlet_of, reports=black_sea_ships.serious_mine('bulgaria'))
+
+    def read(art, fired):
+        fired += [m for m in _mines(art, []) if m[2] <= 2 or id(art) in mines]
+        return fired + [('black_sea_coast', 'ship_struck_bg_waters', 3)] if id(art) in new else fired
+    return read
+
+
 CONFIG = {
     'slug': 'bulgaria', 'name': 'Bulgaria', 'flag': '🇧🇬', 'version': VERSION, 'facts_as_of': '2026-12-23',
     'actors': ACTORS, 'vectors': VECTORS,
@@ -416,16 +448,16 @@ CONFIG = {
         'balkan_insight': {'url': 'https://balkaninsight.com/feed/', 'name': 'Balkan Insight', 'language': 'en', 'max': 30},
     },
     'google_queries': [
-        ('Bulgaria Russia', 'en-US', 'US'), ('Bulgaria Black Sea ship drone', 'en-US', 'US'),
+        ('Bulgaria Russia', 'en-US', 'US'), ('Bulgaria Black Sea ship drone OR mine', 'en-US', 'US'),
         ('Bulgaria Radev sanctions OR veto', 'en-US', 'US'), ('Bulgaria TurkStream OR Lukoil OR Burgas refinery', 'en-US', 'US'),
         ('Bulgaria NATO Novo Selo OR Bezmer OR battlegroup', 'en-US', 'US'),
         ('site:novinite.com Russia OR Black Sea OR Radev', 'en-US', 'US'),
-        ('България Русия', 'bg', 'BG'), ('Радев санкции', 'bg', 'BG'), ('Черно море кораб дрон', 'bg', 'BG'),
+        ('България Русия', 'bg', 'BG'), ('Радев санкции', 'bg', 'BG'), ('(Черно море кораб дрон) OR "морска мина" OR "плаваща мина"', 'bg', 'BG'),
         ('Турски поток OR Нефтохим', 'bg', 'BG'),
         ('Болгария Радев', 'ru', 'RU'),
     ],
     'gdelt_langs': (('eng', 'gdelt_en'), ('bul', 'gdelt_bg')),
-    'gdelt_en': ['Bulgaria Russia (sanctions OR veto OR Radev)', 'Bulgaria Black Sea (ship OR tanker OR drone)',
+    'gdelt_en': ['Bulgaria Russia (sanctions OR veto OR Radev)', 'Bulgaria Black Sea (ship OR tanker OR drone OR mine)',
                  'Bulgaria (TurkStream OR Lukoil OR sabotage)'],
     'gdelt_bg': ['България Русия', 'Черно море дрон'],
     'newsapi_queries': ['Bulgaria Russia'],
@@ -464,6 +496,7 @@ CONFIG = {
          'even as its government questions sanctions on Russia.'),
     ],
     'spoke_builder': _russia_spoke,
+    'story_reader': _stories,
     'hub_names': {'us': 'US', 'russia': 'Russia'},
     'fingerprints': {'bulgaria_veto': ['sanctions_veto', 'ukraine_aid_blocked'],
                      'bulgaria_ships_struck': ['ship_struck_bg_waters', 'port_struck_bg'],

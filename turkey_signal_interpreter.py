@@ -87,9 +87,10 @@ from europe_evidence import (EVIDENCE_VERSION, build_corpus, corpus_health,
                               find, score_green, score_line)
 from europe_evidence import norm, _counts   # v1.2.0: Lebanon co-occurrence read
 import evidence_rules as _ER                 # v1.4.0: headline_of (shared rules)
+import black_sea_mines as _BSM               # v1.5.0: sea mines, from the headline
 from urllib.parse import urlparse as _urlparse
 
-INTERPRETER_VERSION = '1.4.0'   # Dec 24 2026: no publisher name in the matched text; red lines read only items whose headline names Turkey (or a Turkish outlet's), plus rule excludes | Dec 19 2026: Turkish-diacritic and Kurdish terms in the Turkey gate; Turkish/Kurdish phrases on the Kurdish file | 1.2.0 Nov 21 2026: Lebanon ladder reads co-occurrence (Bilal Erdogan visit was invisible to exact phrases); rung 5 no longer fires on Israel's own buffer zone
+INTERPRETER_VERSION = '1.5.0'   # Jan 1 2027: a red line for sea mines; a strait closed by a mine is not pressure from Ankara | Dec 24 2026: no publisher name in the matched text; red lines read only items whose headline names Turkey (or a Turkish outlet's), plus rule excludes | Dec 19 2026: Turkish-diacritic and Kurdish terms in the Turkey gate; Turkish/Kurdish phrases on the Kurdish file | 1.2.0 Nov 21 2026: Lebanon ladder reads co-occurrence (Bilal Erdogan visit was invisible to exact phrases); rung 5 no longer fires on Israel's own buffer zone
 
 CONVERGENCE_DISCLAIMER = (
     'This composite is a CONVERGENCE indicator, NOT a probability of '
@@ -220,6 +221,19 @@ def _score_rumint(scan_data):
 # ============================================================
 # RED LINES -- escalation / divergence tripwires
 # ============================================================
+
+def _mine_reader(item):
+    """v1.5.0, for score_line. 'breach' = a mine hits a Turkish ship or a ship in Turkish waters, closes the Bosphorus,
+    hurts people, or new mines are laid there. 'approach' = a threat, or a ship that may have hit a mine."""
+    head = _ER.headline_of({'title': item.get('title') or ''})
+    r = _BSM.read(head)
+    if not r:
+        return 'none' if _BSM.about(head) else None
+    here = 'turkey' in r['where'] or (r['kind'] in ('ship_hit', 'navy_hit', 'maybe') and _BSM.names(head, 'turkey'))
+    if not here:
+        return 'none'
+    return 'approach' if r['kind'] in ('threat', 'maybe') else 'breach' if r['level'] >= 3 else 'none'
+
 
 RED_LINES = [
     {
@@ -355,6 +369,26 @@ RED_LINES = [
             'straits restriction', 'bosphorus restriction', 'tanker insurance bosphorus',
             'montreux review', 'turkey straits leverage', 'bosphorus transit delay',
         ],
+    },
+    {
+        # Jan 1 2027. Read by black_sea_mines.py from the headline, not by phrases.
+        'id':       'black_sea_mines',
+        'plain':    'a sea mine hitting a ship or closing the Bosphorus',
+        'kinetic':  True,
+        'category': 'Black Sea',
+        'title':    'Sea Mine Hits a Ship, or Closes the Bosphorus',
+        'severity': 3,
+        'description':
+            'A sea mine hits a Turkish ship or a ship in Turkish waters, '
+            'closes the Bosphorus, or somebody lays new mines there. A '
+            'found mine is common and does not count: mines have drifted '
+            'in the Black Sea since 2022, and Turkey clears them with '
+            'Romania and Bulgaria. All grain and oil that leaves the Black '
+            'Sea by ship passes the Bosphorus, so a closure is felt in '
+            'world prices within days.',
+        'triggers_breached': [],
+        'triggers_approaching': [],
+        'reader':   _mine_reader,
     },
     {
         'id':       'syria_new_operation',
@@ -1092,11 +1126,14 @@ def _score_red_lines(corpus):
     # name, no longer lights one. A line's own 'exclude' drops look-alikes.
     head_corpus = [c for c in corpus if _turkey_in_headline(c)]
     for line in RED_LINES:
-        lc = head_corpus
+        lc = corpus if line.get('reader') else head_corpus
         if line.get('exclude'):
             ex = [norm(x) for x in line['exclude']]
             lc = [c for c in lc if not any(x in c['text'] for x in ex)]
-        s = score_line(lc, line['triggers_breached'], line['triggers_approaching'])
+        if line['id'] == 'straits_restriction':
+            # Jan 1 2027: "Bosphorus closed after a mine is found" is a mine, not pressure from Ankara.
+            lc = [c for c in lc if not _BSM.about(_ER.headline_of({'title': c.get('title') or ''}))]
+        s = score_line(lc, line['triggers_breached'], line['triggers_approaching'], line.get('reader'))
         triggered.append({
             'id':               line['id'],
             'category':         line['category'],
