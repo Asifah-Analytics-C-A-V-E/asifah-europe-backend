@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 
 import requests
 
-VERSION = '1.1.0'   # Dec 24 2026: opt-in headline rule and excludes (Belarus first; defaults unchanged) | 1.0.2 Dec 23 2026: Finnish drone/missile words (drooni, lennokki, ohjus); (1.0.1) Romanian adjective forms
+VERSION = '1.2.0'   # Jan 1 2027: an item may name the threads it can light ('threads_only') | 1.1.0 Dec 24 2026: opt-in headline rule and excludes (Belarus first; defaults unchanged) | 1.0.2 Dec 23 2026: Finnish drone/missile words (drooni, lennokki, ohjus); (1.0.1) Romanian adjective forms
 SPOKE_TTL = 30 * 3600            # scans run every ~12h; 30h survives one missed cycle
 VOLUME_FOR_L2 = 5                # items naming Russia + country before volume reads L2
 FRONT_CAP = 4
@@ -138,6 +138,8 @@ def read_front(items, country_rx, headline_rule=False, exclude_rx=None):
             threads = []
         if exclude_rx is not None and exclude_rx.search(txt):
             threads = []
+        if it.get('threads_only') is not None:
+            threads = [k for k in threads if k in it['threads_only']]
         src = _outlet(it) or 'unnamed source'
         for k in threads:
             outlets[k].add(src.lower())

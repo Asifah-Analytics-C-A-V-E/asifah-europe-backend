@@ -76,6 +76,7 @@ import threading
 import requests
 import feedparser
 import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
+from europe_feeds import one_name   # Jan 1 2027: one outlet, one name
 from datetime import datetime, timezone
 from flask import jsonify, request
 
@@ -152,7 +153,8 @@ RSS_FEEDS = [
     # International
     # Dec 21 2026: the Reuters agency feed (404) is replaced with The Kyiv Independent
     {'name': 'Kyiv Independent',         'url': 'https://kyivindependent.com/news-archive/rss/', 'weight': 0.90, 'topic_filter': True},
-    {'name': 'Politico Europe',          'url': 'https://www.politico.eu/feed/',                'weight': 0.85, 'topic_filter': True},
+    # Jan 1 2027: Politico Europe refuses this server (HTTP 403 on every scan since Dec 23); Euronews instead
+    {'name': 'Euronews',                 'url': 'https://www.euronews.com/rss',                 'weight': 0.85, 'topic_filter': True},
 ]
 
 # ── v1.2.0: Google News search feeds (publisher read per item) ──
@@ -933,6 +935,7 @@ def _fetch_all_articles():
             seen.add(u)
             unique.append(a)
     # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique = one_name(unique)
     unique, sensing['recency'] = _ER.fresh(unique, 'Ukraine Rhetoric')
 
     sensing['any_sensed'] = bool(
