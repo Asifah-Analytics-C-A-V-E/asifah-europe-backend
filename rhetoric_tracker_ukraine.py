@@ -77,7 +77,7 @@ import requests
 import feedparser
 import evidence_rules as _ER   # Dec 24 2026: fresh news, whole words, two outlets (shared rules)
 from europe_feeds import one_name   # Jan 1 2027: one outlet, one name
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from flask import jsonify, request
 
 try:
@@ -1184,6 +1184,21 @@ _TRUCE_TALK = re.compile(r'\bcould\b|\bmay\b|\bmight\b|\bwould\b|propos|calls? f
                          re.IGNORECASE)
 _TRUCE_BREACH = re.compile(r'violat|breach|\bbreak|\bbroke', re.IGNORECASE)
 _TRUCE_HOURS = 48
+# Jan 2 2027: A TRUCE THAT IS OVER. Reports stay in the scan for 48 hours, so the page told the New Year truce as
+# running after it ended. It is over when two outlets say so, or when its announced end has passed. Text only.
+_TRUCE_OVER = re.compile(
+    r'\b' + _TRUCE_WORD + r'\s+(?:(?:in|between|with) (?:[\w-]+ ){1,4}?)?(?:(?:has|have|is|was|now|just|officially)\s+)*(?:ends|ended|expires|expired|over|lapses|lapsed)\b'
+    r'|\b(?:end|expiry|expiration) of (?:the |a )?(?:[\w\'\u2019-]+ ){0,3}' + _TRUCE_WORD, re.IGNORECASE)
+_TRUCE_NOT_OVER = re.compile(r'\b(?:only|if|unless|until|before|when|nears?|ahead of|in \w+ (?:hours?|days?)|not|no|soon|tomorrow|will|extend\w*|urges?|demands?)\b',
+                             re.IGNORECASE)
+_TRUCE_ENDS = {'New Year': datetime(2027, 1, 1, 21, 1, tzinfo=timezone.utc)}      # 48 hours from Dec 30, 23:01 Kyiv time
+_TRUCE_ENDS_FOR = timedelta(days=5)
+
+
+def _truce_name(text):
+    text = str(text or '').lower()
+    return ('New Year' if 'new year' in text else 'Christmas' if 'christmas' in text
+            else 'Easter' if 'easter' in text else '')
 
 
 def _truce_now(articles, now=None):
@@ -1209,6 +1224,21 @@ def _truce_now(articles, now=None):
         outlets = [o for o in sup.get('outlets') or [] if o and o != 'unknown']
         if len(outlets) < 2:
             return None
+        name = _truce_name(' '.join(str(a.get('title') or '') for a in hits))
+        # Is it over? Then the reports that name another truce may tell of a new one.
+        at = now or datetime.now(timezone.utc)
+        ends = _TRUCE_ENDS.get(name)
+        dated = bool(ends and ends <= at < ends + _TRUCE_ENDS_FOR)
+        said = [a for a in hits if _TRUCE_OVER.search(str(a.get('title') or '')) and not _TRUCE_NOT_OVER.search(str(a.get('title') or ''))
+                and _truce_name(a.get('title')) in ('', name)]
+        end_out = [o for o in (banner_gate.support(said, hours=_TRUCE_HOURS, min_outlets=2, now=now).get('outlets') if said else []) or []
+                   if o and o != 'unknown']
+        over = dated or len(end_out) >= 2
+        if over:
+            other = [a for a in hits if _truce_name(a.get('title')) not in ('', name)]
+            fresh = _truce_now(other, now=now) if other else None
+            if fresh:
+                return fresh
         bsup = banner_gate.support(breach, hours=_TRUCE_HOURS, min_outlets=1, now=now) if breach else {}
         b_out = [o for o in bsup.get('outlets') or [] if o and o != 'unknown']
         shown = {}                              # banner_gate gives lower-case names; show the outlet's own
@@ -1224,16 +1254,22 @@ def _truce_now(articles, now=None):
             return shown.get(o) or shown.get(re.sub(r'\s*\((?:en|eng|english)\)\s*$', '', o)) or o.title()
         outlets = [_show(o) for o in outlets]
         b_out = [_show(o) for o in b_out]
-        text = ' '.join(str(a.get('title') or '') for a in hits).lower()
-        name = ('New Year' if 'new year' in text else 'Christmas' if 'christmas' in text
-                else 'Easter' if 'easter' in text else '')
         what = 'a short %s truce' % name if name else 'a short truce'
         names = ', '.join(outlets[:3])
         line = '%s outlets report %s this week (%s).' % ('Several' if len(outlets) > 2 else 'Two', what, names)
         line = line[0].upper() + line[1:]
+        if over:
+            what = 'The %struce between Russia and Ukraine' % (name + ' ' if name else 'short ')
+            # The outlets in the line are the ones that report the end, never the ones that only report the truce.
+            line = ('%s ended on %s %d.' % (what, ends.strftime('%B'), ends.day) if dated else
+                    '%s has ended, %s report.' % (what, ' and '.join([_show(o) for o in end_out][:2])))
         if b_out:
-            line += (' %s reports a breach.' % b_out[0] if len(b_out) == 1 else
-                     ' %s report breaches.' % ' and '.join(b_out[:2]))
+            line += (' %s %s a breach.' % (b_out[0], 'reported' if over else 'reports') if len(b_out) == 1 else
+                     ' %s %s breaches%s.' % (' and '.join(b_out[:2]), 'reported' if over else 'report', ' of it in Russia\u2019s war on Ukraine' if over else ''))
+        if over:
+            return {'name': name, 'outlets': outlets[:6], 'breach_outlets': b_out[:6], 'over': True,
+                    'line': line + ' Ukraine stays at L4 until a truce holds for 7 quiet days.',
+                    'russia_line': line + ' Its end does not change Russia\u2019s level.'}
         return {'name': name, 'outlets': outlets[:6], 'breach_outlets': b_out[:6],
                 'line': line + ' Ukraine stays at L4 until a truce holds for 7 quiet days.',
                 'russia_line': line + ' The truce does not change Russia\u2019s level.'}
