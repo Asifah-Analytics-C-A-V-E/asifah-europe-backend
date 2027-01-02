@@ -85,6 +85,39 @@ def main():
     check('Russia below L4: no floor line', 'keeps Russia at L4' in (r3 or {}).get('reason', ''), False)
     u2 = LR.build('ukraine', dict(ukr, war_floor={'floor': 4}), 4, 'Ukraine', now=NOW)
     check('Ukraine without a truce: no truce line', 'truce' in u2.get('reason', ''), False)
+
+    # Jan 2 2027: a truce that is over is told as over.
+    J2 = datetime(2027, 1, 2, 9, 0, tzinfo=timezone.utc)
+    jan = [art("Russia violates New Year's ceasefire, officials say of Ukraine front", 'Kyiv Independent', '2027-01-01T12:00:00+00:00'),
+           art('New Year truce in Ukraine: what we know', 'BBC', '2027-01-01T08:00:00+00:00'),
+           art('Ukraine reports breaches during New Year ceasefire with Russia', 'BBC', '2027-01-01T13:00:00+00:00')]
+    over = U._truce_now(jan, now=J2) or {}
+    print('   ' + over.get('line', ''))
+    check('after its announced end the New Year truce is over', over.get('line', '').startswith('The New Year truce between Russia and Ukraine ended on January 1. '), True)
+    check('no outlet is named for an end that it did not report', '(' in over.get('line', ''), False)
+    check('breaches are told in the past', 'reported breaches of it in Russia\u2019s war on Ukraine.' in over.get('line', ''), True)
+    check('the war rule stays', over.get('line', '').endswith('Ukraine stays at L4 until a truce holds for 7 quiet days.'), True)
+    check('no level change', U._war_floor_lift(jan, now=J2)[0], False)
+    check('an hour before its end it still runs', 'this week' in U._truce_now(jan, now=datetime(2027, 1, 1, 20, 0, tzinfo=timezone.utc))['line'], True)
+    xmas = [art('Christmas truce begins in Ukraine', 'Reuters', '2027-01-06T01:00:00+00:00'),
+            art('Russia and Ukraine Christmas ceasefire takes effect', 'AP', '2027-01-06T02:00:00+00:00')]
+    J6 = datetime(2027, 1, 6, 9, 0, tzinfo=timezone.utc)
+    check('a new truce is running', 'a short Christmas truce this week' in (U._truce_now(xmas, now=J6) or {}).get('line', ''), True)
+    both = xmas + [art('Two weeks after New Year truce in Ukraine, a look back', 'BBC', '2027-01-05T12:00:00+00:00'),
+                   art('New Year ceasefire in Ukraine was broken, report finds', 'DW', '2027-01-05T12:00:00+00:00')]
+    check('... also next to late reports on the old one', 'a short Christmas truce this week' in (U._truce_now(both, now=J6) or {}).get('line', ''), True)
+    J8 = datetime(2027, 1, 8, 9, 0, tzinfo=timezone.utc)
+    done = [art('Christmas truce in Ukraine ends', 'Reuters', '2027-01-07T22:00:00+00:00'),
+            art('Strikes resume in Ukraine as Christmas ceasefire expires', 'AP', '2027-01-07T23:00:00+00:00')]
+    check('two outlets say that it ended', 'The Christmas truce between Russia and Ukraine has ended, ' in (U._truce_now(done, now=J8) or {}).get('line', ''), True)
+    check('one outlet does not end it', (U._truce_now([done[0], art('Christmas ceasefire holds in Ukraine', 'AP', '2027-01-07T20:00:00+00:00')], now=J8) or {}).get('over'), None)
+    check('"ends only if" does not end it', (U._truce_now([
+        art('Kremlin: Christmas truce in Ukraine ends only if Kyiv attacks', 'Reuters', '2027-01-07T10:00:00+00:00'),
+        art('Christmas truce in Ukraine ends in six hours', 'AP', '2027-01-07T12:00:00+00:00')], now=J8) or {}).get('over'), None)
+    ur = LR.build_region({'ukraine': (dict(ukr, war_floor={'floor': 4, 'truce_now': over}), 4, 'Ukraine'), 'russia': (rus, 4, 'Russia')}, now=J2)
+    check('Ukraine\u2019s page says that it ended', 'ended on January 1' in ur['ukraine']['reason'], True)
+    check('Russia\u2019s page too', 'Its end does not change Russia\u2019s level.' in ur['russia']['reason'], True)
+    check('the levels stay', (ur['ukraine']['level'], ur['russia']['level']), (4, 4))
     print('%d failed' % len(FAILS))
     return 1 if FAILS else 0
 
